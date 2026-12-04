@@ -1,0 +1,7 @@
+UD-Q4_K_XL-mtp3-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf --load-mode none --lazy-mode off -ngl 999 -fa on -c 16384 --spec-type draft-mtp --spec-draft-n-max 3)
+rep prefill 391.9 t/s (887 tok)  decode 47.66 t/s (200 tok)
+rep prefill 439.4 t/s (887 tok)  decode 48.31 t/s (200 tok)
+rep prefill 439.7 t/s (887 tok)  decode 48.44 t/s (200 tok)
+0, 11755 MiB, 50
+1, 13591 MiB, 54
+cgroup anon 12.4 GB

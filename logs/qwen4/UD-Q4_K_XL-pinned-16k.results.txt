@@ -1,0 +1,7 @@
+UD-Q4_K_XL-pinned-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf --load-mode none --lazy-mode off -ngl 999 -fa on -c 16384)
+rep prefill 282.8 t/s (887 tok)  decode 43.24 t/s (200 tok)
+rep prefill 458.0 t/s (887 tok)  decode 43.16 t/s (200 tok)
+rep prefill 459.2 t/s (887 tok)  decode 43.26 t/s (200 tok)
+0, 11763 MiB, 51
+1, 12639 MiB, 53
+cgroup anon 12.3 GB

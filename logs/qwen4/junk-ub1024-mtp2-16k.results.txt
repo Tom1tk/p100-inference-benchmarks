@@ -1,0 +1,7 @@
+junk-ub1024-mtp2-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --load-mode none --lazy-mode off -ngl 999 -c 16384 -fa on -ub 1024 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2 -ot per_layer_token_embd=CPU)
+rep prefill 470.4 t/s (887 tok)  decode 70.55 t/s (200 tok)
+rep prefill 560.2 t/s (887 tok)  decode 70.48 t/s (200 tok)
+rep prefill 560.3 t/s (887 tok)  decode 70.58 t/s (200 tok)
+0, 11859 MiB, 50
+1, 13563 MiB, 53
+cgroup anon 12.6 GB

@@ -1658,3 +1658,15 @@ Card 1, 16k, ~11k-token depth prompt, 400 tokens, one run per row.
 
 - The QAT drafter does not beat Unsloth on either model, so **the Unsloth drafter stays**. The 12B prefill (396 t/s) is the next lever to tune.
 - No power-capped seconds, peak 65 °C.
+
+## 2026-12-04 — Q1–Q11b: Qwen4-35B-A3B on both cards
+
+New experiment, Q-series. Full detail in [QWEN4.md](QWEN4.md). 16k, 887-token prompt, 200 tokens out, 3 reps, 200 W.
+
+- `gemma-chat.service` is stopped and disabled to free card 1. The Qwen3.8-27B GGUFs were deleted to make room for the Unsloth Qwen4 quants.
+- Engram (`per_layer_token_embd`, 11.5 GB) is pinned in host RAM with `--load-mode none --lazy-mode off`. Disk/mmap placement was IO-bound on the HDDs and is now banned (user call). The RAM ceiling for model loads is 14 GB anon.
+- Quant type makes no difference to decode: UD-Q3_K_XL 43.7, UD-IQ4_XS 42.7, UD-Q4_K_XL 43.2, and lmstudio Q4_K_M 43.1 t/s. UD-Q4_K_XL is kept for quality.
+- MTP depth 2: +31% (56.8 t/s). Depth 3 is worse (48.4). `-ub 1024 -b 2048`: +19% prefill. `-fa off`: −5.5% decode. CUDA graphs forced on: −2.1% (patch reverted).
+- nsys profile: about 2,600 kernels per token, mostly under 10 µs. The step is bound by launch count, not weight bytes.
+- junkgpulab/llama.cpp-p100 (Kmic-68 kernels, plus a 5-line qwen4 tokenizer patch): **70.5 t/s decode, 560 t/s prefill** with MTP, against mainline's 58.2 / 514 on the same config. The greedy text drifts after 90 words; the KLD gate is still open (Q12).
+- Peak 54 °C, no aborts.

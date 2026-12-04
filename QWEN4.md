@@ -1,0 +1,154 @@
+# Qwen4-35B-A3B
+
+A third experiment beside the Qwen3.8-27B objective and the Gemma 4 track: run the new Qwen4-35B-A3B MoE over both
+P100s and find the fastest serve command. Opened 2026-12-04 (user call). Both cards were freed for it:
+`gemma-chat.service` is stopped and disabled.
+
+Runs are numbered **Q1, Q2, ...** so they never collide with the H-series or G-series. The standing rules all apply:
+rule zero, 200 W cap, 80 °C abort, at least 3 reps per arm. Two rules are specific to this track (user calls,
+2026-12-04):
+- **No disk placement.** The drives are slow HDDs. No `--lazy-mode on/auto`, no mmap page cache that can fall back to
+  disk mid-run. Weights and the engram go in VRAM or pinned RAM: `--load-mode none --lazy-mode off`.
+- **RAM ceiling of 14 GB anon for model loads.** `scripts/qwen4/run-arm.sh` kills the server at 13.5 GB.
+
+## Result
+
+```
+/root/junk-llama.cpp-p100/build-p100/bin/llama-server \
+  -m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf -ot per_layer_token_embd=CPU \
+  --load-mode none --lazy-mode off -ngl 999 -fa on -ub 1024 -b 2048 \
+  --spec-type draft-mtp --spec-draft-n-max 2 --jinja
+```
+
+**70.5 t/s decode and 560 t/s prefill at 16k**, versus 43.2 / 459 t/s on stock mainline. VRAM is 11.9 + 13.6 GB and
+anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s, fork plus drafter).
+
+**Not yet gated:** the fork's fp16 kernels change the greedy text slightly. It matches mainline for the first 90 of
+110 words, and draft acceptance is the same (0.74). A KLD check against mainline is still to do (Q12). Also untested:
+context past 16k, and the 100k objective.
+
+## Model and files
+
+**Architecture:**
+- 40 layers in 10 blocks: 3 Gated DeltaNet layers plus 1 Qwen Sparse Attention (QSA) layer with an indexer. The
+  GGUF arch is `qwen4exp`.
+- MoE: 256 experts, 8 routed plus 1 shared, about 3B active. Hidden size 2048, vocab 248,320.
+- **Engram:** `per_layer_token_embd`, an n-gram embedding table of 20B params. It is a single 11.5 GB tensor at
+  IQ4_NL.
+- MTP head built into each GGUF: `--spec-type draft-mtp`, no `-md`.
+
+All files live in `/root/qwen4/` (from [unsloth/Qwen4-35B-A3B-GGUF](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF),
+sha256-verified against the HF API):
+
+| File | Size | Note |
+|---|---|---|
+| `Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf` | 24.7 GB | Core weights. Types by bytes: Q5_K 38%, Q4_K 29%, Q6_K 23%, Q8_0 7.5% |
+| `Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf` | 11.5 GB | The engram. Identical to the UD-Q4_K_XL shard 2 |
+| `Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf` | symlink | Points at the engram, so the fork (no `--ple`) finds it as split 2 |
+
+**Downloads:** `hf download` with several globs stalled, so I used aria2c (`-x 16 -s 16 -c`).
+**Deleted after testing:** UD-Q3_K_XL, UD-IQ4_XS and lmstudio Q4_K_M.
+
+## Engram placement
+
+**The engram can't go on the GPU.** It is one 11.5 GB tensor, which can't be split across two 16 GB cards next to the
+core weights.
+
+It stays in host RAM. On mainline, `--ple` places it on the CPU; on the fork, use `-ot per_layer_token_embd=CPU`.
+
+**Disk is out.** With mmap or lazy loading, the engram was IO-bound: the server sat in D state at about 40 MB/s and
+decode fell to 1-5 t/s. Pinned with `--load-mode none --lazy-mode off`, it costs about 12.3 GB of anon RAM and
+nothing per token. It adds only 3 graph splits per token, since it is one row lookup per token.
+
+## Runs
+
+16k context, prompt `prompts/h11-depth-prompt.txt` (first 2,500 chars, 887 tokens), 200 tokens out, temp 0, thinking
+off, both cards, `-sm layer` (default), 200 W. The first rep of each arm is a warm-up and is excluded. Driver:
+`scripts/qwen4/run-arm.sh`. Logs: `logs/qwen4/<label>.*`.
+
+Stock mainline is ggml-org a4e5552d, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60`.
+
+| Run | Label | Build | Change | Prefill t/s | Decode t/s | Verdict |
+|---|---|---|---|---|---|---|
+| Q1 | `UD-Q3_K_XL-base-16k` | mainline | UD-Q3_K_XL | 466 | 43.7 | Same speed as Q4_K_XL. Engram on page cache, not pinned |
+| Q2 | `UD-IQ4_XS-base-16k` | mainline | UD-IQ4_XS | 467 | 42.7 | Same. H53 already failed IQ4_XS on quality |
+| Q3 | `UD-Q4_K_XL-pinned-16k` | mainline | UD-Q4_K_XL, engram pinned | 459 | 43.2 | **Baseline**. Kept for quality |
+| Q4 | `lms-Q4_K_M-16k` | mainline | lmstudio Q4_K_M (only Q4_K and Q6_K on the GPU) | 437 | 43.1 | Refuted, see below |
+| Q5 | `UD-Q4_K_XL-mtp2-16k` | mainline | MTP depth 2 | 440 | 56.8 | +31%, acceptance 0.70 |
+| Q6 | `UD-Q4_K_XL-mtp3-16k` | mainline | MTP depth 3 | 440 | 48.4 | Worse, acceptance 0.49 |
+| Q7 | `q4kxl-ub1024-16k` | mainline | `-ub 1024 -b 2048` | 547 | 43.2 | **Adopted**, +19% prefill |
+| Q8 | `q4kxl-faoff-16k` | mainline | `-fa off` | 458 | 40.8 | Refuted, -5.5% decode |
+| Q9 | `q4kxl-graphs-ub1024-16k` | mainline | CUDA graphs forced on (patch, since reverted) | 547 | 42.3 | Refuted, -2.1%. Matches H73 on the 27B |
+| Q10 | `junk-ub1024-16k` | fork | junkgpulab fork, Q7 config | 602 | 49.2 | +14% decode, +10% prefill |
+| Q11 | `main-ub1024-mtp2-16k` | mainline | Q7 plus MTP depth 2 | 514 | 58.2 | Control for Q11b, acceptance 0.74 |
+| Q11b | `junk-ub1024-mtp2-16k` | fork | Q10 plus MTP depth 2 | 560 | **70.5** | **Adopted**, +21% over Q11, acceptance 0.74 |
+
+**Q4, the homogeneous-quant theory (H62 analogue).** On the dense 27B, a plain Q4_K_M was 5-6.5% faster per step
+than UD. On this MoE it is no faster.
+
+The lmstudio file embeds a 14.1 GB Q5_0 engram, which would break the RAM ceiling. So the arm loaded our IQ4_NL engram
+through `--ple`; mainline lets a one-tensor engram file replace the built-in table. RAM stayed at 12.3 GB, which
+confirms the swap. No KLD check was run, because a quant with no speed gain can't win.
+
+## Why the MoE is not 3-4x faster
+
+**The 27B comparison has to be like for like:**
+
+| | 27B dense | Qwen4-35B-A3B |
+|---|---|---|
+| Stock llama.cpp, no drafting | 28.7 t/s | 43.2 t/s |
+| Best | 47.5 t/s (our fork plus drafter) | 70.5 t/s (junkgpulab fork plus MTP) |
+
+**Decode profile (nsys).** One 300-token decode on mainline, Q3 config: `scripts/qwen4/profile-decode.sh`, summaries in
+`logs/qwen4/p_*.csv`.
+- **About 2,600 kernels per token, averaging 9.5 µs each.** 81% of them run under 10 µs. Each token runs routing over
+  256 experts, delta-net, the QSA indexer and the engram, across 40 layers. On Pascal that per-kernel fixed cost
+  dominates, not the weight bytes, which is why quant type made no difference in Q1-Q4.
+- **Mainline turns CUDA graphs off below Volta** (`ggml-cuda.cu`, `ggml_cuda_graph_set_enabled`). In this run that was
+  800k `cudaLaunchKernel` calls taking 4.5 s, plus about 40 `cudaStreamSynchronize` per token. Forcing graphs on did
+  not help (Q9).
+- **The largest single kernel is the Q6_K output head:** the 248k-row vocab projection, 0.42 GB, about 2.1 ms per
+  token or 8% of the step.
+
+## The fork
+
+[junkgpulab/llama.cpp-p100](https://github.com/junkgpulab/llama.cpp-p100), branch `p100` at c89a8dc. It is upstream
+6050b467c (2026-10-25) plus Kmic-68's sm_60 kernels: matvec, fold-GEMM prefill, Pascal flash attention, and
+delta-net, recurrent and norm kernels. It already has the `qwen4exp` arch with QSA and the engram.
+
+Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
+- `patches/junk-p100-qwen4-tokenizer.patch`: the 5-line `qwen4` pre-tokenizer entry copied from mainline
+  (`LLAMA_VOCAB_PRE_TYPE_QWEN35`, `ignore_merges = true`). Without it, the fork can't read Qwen4's tokenizer type.
+- Built with `-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF`. The "latest" web UI it downloads doesn't match this
+  older server, and the build fails.
+- **No `--ple`:** the engram is found through the split-2 symlink and placed with `-ot per_layer_token_embd=CPU`.
+
+**Gaps:**
+- It is about 1,000 commits behind mainline, so later Qwen4 fixes may be missing.
+- Upstream [#28734](https://github.com/ggml-org/llama.cpp/issues/28734): `qwen4exp` top-k attention ships as a dense
+  mask, so decode slows linearly with context. Expect this to hurt at 100k.
+
+**freshie77/p100-llama-cpp was considered:** a patch set from 2026-10-16. Its tree has almost none of the Qwen4 code
+(7 matches for kpool/engram in `qwen4exp.cpp` against 85 in mainline), so it wasn't built.
+
+## Research notes (2026-12-04)
+
+- **2xP100, Qwen3.6-35B-A3B UD-Q4_K_XL, `-sm layer`: 91-95 t/s**
+  ([Strata #3294](https://github.com/Niko1221/Strata/issues/3294)). That model has no engram or QSA indexer, so it
+  runs fewer ops per token.
+- **1xP100 Qwen4 on the junkgpulab base** ([bRadfordd](https://huggingface.co/bRadfordd/qwen4-35b-a3b-p100)):
+  - 33 t/s with `--n-cpu-moe 12`.
+  - `-ub 1024` gave a big prefill gain; we confirmed it (Q7).
+  - It reported flash attention as a decode disaster and MTP as -44%. Both are contradicted here (Q8, Q5, Q11b).
+- **7900 XTX on mainline: Qwen4 about 35 t/s, against 50-60 for the 27B**
+  ([HN](https://news.ycombinator.com/item?id=50755448)). Same pattern as ours.
+- **Engram placement** (same HN thread): 79 vs 81 t/s with the table on disk vs in RAM, on NVMe. That doesn't apply
+  to our HDDs (see above).
+- **[freshie77](https://github.com/freshie77/p100-llama-cpp):** `-sm layer` beats `-sm tensor` on A3B (50 vs 21 t/s),
+  and CUDA graphs measured -1.4% on the 27B.
+
+## Next
+
+- **Q12:** KLD of the fork against mainline (the quality gate for Q11b).
+- Push context toward 100k on the fork. Watch decode against depth, given #28734.
+- Rebase the fork onto current mainline if Q12 or long context shows missing fixes.

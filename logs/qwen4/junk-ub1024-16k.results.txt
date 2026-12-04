@@ -1,0 +1,7 @@
+junk-ub1024-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off -ngl 999 -c 16384 -fa on -ub 1024 -b 2048)
+rep prefill 457.7 t/s (887 tok)  decode 49.22 t/s (200 tok)
+rep prefill 602.0 t/s (887 tok)  decode 49.15 t/s (200 tok)
+rep prefill 601.6 t/s (887 tok)  decode 49.18 t/s (200 tok)
+0, 11791 MiB, 50
+1, 12607 MiB, 53
+cgroup anon 12.4 GB

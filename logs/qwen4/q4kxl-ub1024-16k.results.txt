@@ -1,0 +1,7 @@
+q4kxl-ub1024-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf --load-mode none --lazy-mode off -ngl 999 -c 16384 -fa on -ub 1024 -b 2048)
+rep prefill 492.5 t/s (887 tok)  decode 43.24 t/s (200 tok)
+rep prefill 546.3 t/s (887 tok)  decode 43.19 t/s (200 tok)
+rep prefill 547.9 t/s (887 tok)  decode 43.14 t/s (200 tok)
+0, 11993 MiB, 50
+1, 12915 MiB, 53
+cgroup anon 12.3 GB

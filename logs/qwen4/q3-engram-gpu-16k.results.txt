@@ -1,0 +1,7 @@
+q3-engram-gpu-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf -ngl 999 -fa on -c 16384)
+rep prefill 24.6 t/s (887 tok)  decode 12.25 t/s (200 tok)
+rep prefill 466.0 t/s (887 tok)  decode 43.83 t/s (200 tok)
+rep prefill 468.0 t/s (887 tok)  decode 43.80 t/s (200 tok)
+0, 9493 MiB, 50
+1, 9901 MiB, 52
+cgroup anon 0.7 GB

@@ -1,0 +1,5 @@
+• **Goal & Setup:** The project benchmarks three llama.cpp-family inference engines (pflash, buun, ik) plus a mainline variant on a dual Tesla P100 rig (HP Z640, 32GB total VRAM) to find the fastest stable configuration for serving Qwen3.8-27B, measuring prefill and decode throughput up to 16k context with and without MTP speculative decoding.
+
+• **Key Hardware Constraint:** The P100's GP100 architecture (sm_60) lacks dp4a, tensor cores, and async copy instructions, causing most modern quantized kernels to fall back to slow paths or fail; however, its native 2:1 FP16 rate (~19 TFLOPS) makes dequantize-to-f16 paths via cuBLAS perform well, while integer-quant paths generally do not.
+
+• **Thermal & Interconnect Limitations:** The

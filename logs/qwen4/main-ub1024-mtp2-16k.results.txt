@@ -1,0 +1,7 @@
+main-ub1024-mtp2-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf --load-mode none --lazy-mode off -ngl 999 -c 16384 -fa on -ub 1024 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2 --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf)
+rep prefill 443.8 t/s (887 tok)  decode 56.61 t/s (200 tok)
+rep prefill 514.8 t/s (887 tok)  decode 58.27 t/s (200 tok)
+rep prefill 513.6 t/s (887 tok)  decode 58.21 t/s (200 tok)
+0, 11973 MiB, 50
+1, 14095 MiB, 53
+cgroup anon 12.3 GB

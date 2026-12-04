@@ -1,0 +1,8 @@
+UD-Q3_K_XL-base-16k: ready (-m /root/qwen4/Qwen4-35B-A3B-UD-Q3_K_XL-00001-of-00002.gguf --ple /root/qwen4/Qwen4-35B-A3B-engram-IQ4_NL-00002-of-00002.gguf -ngl 999 -fa on -c 16384)
+rep prefill 24.4 t/s (887 tok)  decode 11.93 t/s (200 tok)
+rep prefill 467.1 t/s (887 tok)  decode 43.75 t/s (200 tok)
+rep prefill 464.5 t/s (887 tok)  decode 43.73 t/s (200 tok)
+rep prefill 467.3 t/s (887 tok)  decode 43.74 t/s (200 tok)
+0, 9493 MiB, 51
+1, 9901 MiB, 53
+cgroup anon 0.6 GB

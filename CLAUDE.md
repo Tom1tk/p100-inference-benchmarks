@@ -39,6 +39,8 @@ restates the rules that must never be re-derived from context.
   stay in the record as history.
 - **Gemma 4 QAT experiment (user call, 2026-10-25)** is separate from the Qwen objective: G-series runs,
   single card allowed (card 1), all other rules apply. See [GEMMA4.md](GEMMA4.md).
+- **Qwen4-35B-A3B experiment (user call, 2026-12-04)**: Q-series runs, both cards, all other rules apply.
+  Never place weights or the engram on disk (slow HDDs); RAM ceiling 14 GB anon. See [QWEN4.md](QWEN4.md).
 - **This repo is for benchmarks only.** Fork plans and design docs live in the
   fork repo (`docs/pascal/`), never here.
 
