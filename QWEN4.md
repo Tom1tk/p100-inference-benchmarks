@@ -27,7 +27,12 @@ anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s,
 0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
 within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
 
-**100k works (Q13, 2026-12-05).** Add `-c 102400 --cache-ram 0` to the command above. At a 96k prompt it gives 33.4
+**Serve command for real work (Q14b, 2026-12-05):** the command above plus
+`-c 102400 --cache-ram 0 -np 2 -kvu -ctxcp 4 -sps 0.9`. Prompt reuse keeps working inside the 14 GB RAM ceiling. A
+turn after a 31k-token prompt takes 0.23-0.30 s, against 54-62 s cold, and this holds after unrelated requests too.
+RAM levels off at 12.96 GB. See Q14 below.
+
+**100k works (Q13, 2026-12-05).** The same command with `-c 102400 --cache-ram 0`. At a 96k prompt it gives 33.4
 t/s decode and 437 t/s prefill, against 20.0 / 207 t/s for the 27B at 100k (`h26-100k-mtp-kvq8`). Time to first token
 is 3.7 minutes, against 7.7 minutes for the 27B. VRAM is 13.2 + 15.4 GB, so card 1 has less than 1 GB to spare.
 
@@ -133,6 +138,49 @@ ceiling. Anon RAM stayed at 12.8 GB.
   (`logs/qwen4/q13-depth-*.resp.json`).
 - **VRAM:** card 1 reaches 15.4 of 16.3 GB, so there is no room for a bigger context or a larger `-ub`. KV q8_0 would
   free some, but it is a separate lever with a quality cost, and nothing needs it yet.
+
+### Q14 and Q14b: prompt cache within the RAM ceiling (2026-12-05)
+
+Q13 needed `--cache-ram 0`, because the host prompt cache (8 GB by default) can't fit next to the 11.5 GB engram.
+That only disables parking a slot in host RAM.
+
+**How reuse works without the RAM cache (H19 on the 27B):** the next turn in the same session reuses the KV still in
+its slot, plus the GDN state checkpoints. The catch is that an unrelated request (opencode titles and the like) takes
+over the slot, and the next turn then re-prefills from scratch. That costs 54 s at 31k and about 3.7 minutes at 96k.
+
+**The fix:**
+- A second slot, `-np 2 -kvu`. Both slots share the one 102,400-token KV pool, so unrelated requests land in slot 1
+  and the session stays in VRAM. This costs no RAM.
+- `-ctxcp 4` caps the checkpoints. Each one is about 0.14 GB of host RAM, per slot. The default of 32 would break the
+  ceiling.
+
+**The protocol** follows H19:
+- A 31k-token system prompt, then multi-turn chat.
+- Unrelated short requests in between.
+- A final turn with `cache_prompt=false` as the cold control.
+
+Drivers: `scripts/qwen4/run-q14-cache.sh` and `run-q14b-cache.sh`. Data: `results/q14-cache.csv` and
+`results/q14b-cache.csv`.
+
+| Step | Q14 (`-ctxcp 8`) re-prefilled / ms | Q14b (`-ctxcp 4 -sps 0.9`) re-prefilled / ms |
+|---|---|---|
+| turn 1 (cold) | 31,294 / 53,898 | 31,294 / 53,964 |
+| turns 2-4 | 21-25 / 281-360 | 21-25 / 280-295 |
+| unrelated request | 30 / 314, **went to slot 0** | 30 / 314, slot 1 |
+| turn 5 | **31,605 / 54,198 (miss)** | 27 / 288 |
+| turns 6-9, unrelated, turn 10 | – | 17-24 / 229-282 |
+| control (`cache_prompt=false`) | 31,605 / 54,262 | 31,710 / 62,288 |
+| anon RAM peak | 13.13 GB, still climbing | **12.96 GB, flat** |
+
+- **Q14 failed on slot choice.** The 48-token haiku prompt matched slot 0 at a similarity of 0.467, from the shared
+  chat-template tokens alone. That beat the default threshold of 0.1, so it took over the session's slot.
+  **`-sps 0.9` fixes it:** real session turns score 0.999, and unrelated prompts fall through to LRU, which picks
+  slot 1.
+- **Turns after the first are 99.5% faster than the control.** About 0.28 s is a floor for restore and launch, the
+  same as H19 found.
+- **Known edge case: two unrelated requests in a row.** If they arrive with no session turn between them, LRU will
+  pick slot 0 for the second one and evict the session. The real check is a Phase 5-style opencode session on this
+  command, which also tests a second long session. Peak temperature was 62 °C.
 
 ## Why the MoE is not 3-4x faster
 

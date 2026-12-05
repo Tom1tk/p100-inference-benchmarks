@@ -1696,3 +1696,11 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - At 96k this beats the 27B's 100k result (20.0 / 207) by 67% on decode and 111% on prefill. Time to first token is 3.7 minutes.
 - VRAM is 13.2 + 15.4 GB, anon RAM 12.8 GB, peak 64 °C, no aborts.
 - MTP acceptance held at 0.58–0.69. The decode decay is the dense-mask QSA (#28734).
+
+## 2026-12-05 — Q14, Q14b: Qwen4 prompt cache within the 14 GB RAM ceiling
+
+- `--cache-ram` has to stay at 0, because the engram leaves no room for it. Same-session reuse works without it. The problem is unrelated requests evicting the session's slot.
+- **Q14** (`-np 2 -kvu -ctxcp 8`): turns 2–4 re-prefilled about 22 tokens each (0.3 s, against 54 s cold). Then a short unrelated prompt matched slot 0 at 0.47 similarity, on chat-template tokens alone, and evicted the session. Turn 5 re-prefilled in full.
+- **Q14b** (`-ctxcp 4 -sps 0.9`): every turn after the first took 0.23–0.30 s across 10 turns and 2 interleaved unrelated requests. Unrelated requests went to slot 1. Anon RAM levelled off at 12.96 GB.
+- The serve command for real use gains `-np 2 -kvu -ctxcp 4 -sps 0.9`.
+- Open: two unrelated requests back to back will still evict the session (LRU). The check is an opencode session.
