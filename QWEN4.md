@@ -23,9 +23,10 @@ rule zero, 200 W cap, 80 °C abort, at least 3 reps per arm. Two rules are speci
 **70.5 t/s decode and 560 t/s prefill at 16k**, versus 43.2 / 459 t/s on stock mainline. VRAM is 11.9 + 13.6 GB and
 anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s, fork plus drafter).
 
-**Not yet gated:** the fork's fp16 kernels change the greedy text slightly. It matches mainline for the first 90 of
-110 words, and draft acceptance is the same (0.74). A KLD check against mainline is still to do (Q12). Also untested:
-context past 16k, and the 100k objective.
+**Quality gate passed (Q12, 2026-12-05).** Against stock mainline, the fork's KLD is 0.010 on the prefill path and
+0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
+within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
+Still untested: context past 16k, and the 100k objective.
 
 ## Model and files
 
@@ -82,6 +83,21 @@ Stock mainline is ggml-org a4e5552d, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITEC
 | Q10 | `junk-ub1024-16k` | fork | junkgpulab fork, Q7 config | 602 | 49.2 | +14% decode, +10% prefill |
 | Q11 | `main-ub1024-mtp2-16k` | mainline | Q7 plus MTP depth 2 | 514 | 58.2 | Control for Q11b, acceptance 0.74 |
 | Q11b | `junk-ub1024-mtp2-16k` | fork | Q10 plus MTP depth 2 | 560 | **70.5** | **Adopted**, +21% over Q11, acceptance 0.74 |
+
+### Q12: KLD gate for the fork (2026-12-05)
+
+The reference is stock mainline running the same UD-Q4_K_XL weights at ub 512. Each arm is 8x512 tokens of
+`prompts/h26-100k-prompt.txt`, the same as H30. Driver: `scripts/qwen4/run-q12-kld.sh`. Data: `results/q12-kld.csv`.
+MTP plays no part here, because it can't change the target model's logits.
+
+| Arm | Path exercised | Mean KLD | p99 | p99.9 | Same top | PPL ratio |
+|---|---|---|---|---|---|---|
+| `fork-ub512` | prefill (fold-GEMM, Pascal FA) | 0.0102 | 0.174 | 0.302 | 96.5% | 0.996 ± 0.004 |
+| `fork-ub8` | decode (sm_60 matvec) | 0.0122 | 0.161 | 0.407 | 96.5% | 0.999 ± 0.004 |
+
+**Pass.** Both arms are below the yardstick, which is H30 `q5-fp16`: 0.018 for fp16 arithmetic alone, accepted on the
+27B. They are also far below the 27B quant step, 0.06. The mainline reference PPL is 2.254 ± 0.095. Peak temperature
+was 55 °C.
 
 **Q4, the homogeneous-quant theory (H62 analogue).** On the dense 27B, a plain Q4_K_M was 5-6.5% faster per step
 than UD. On this MoE it is no faster.
@@ -149,6 +165,5 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 
 ## Next
 
-- **Q12:** KLD of the fork against mainline (the quality gate for Q11b).
 - Push context toward 100k on the fork. Watch decode against depth, given #28734.
-- Rebase the fork onto current mainline if Q12 or long context shows missing fixes.
+- Rebase the fork onto current mainline if long context shows missing fixes.

@@ -1670,3 +1670,14 @@ New experiment, Q-series. Full detail in [QWEN4.md](QWEN4.md). 16k, 887-token pr
 - nsys profile: about 2,600 kernels per token, mostly under 10 µs. The step is bound by launch count, not weight bytes.
 - junkgpulab/llama.cpp-p100 (Kmic-68 kernels, plus a 5-line qwen4 tokenizer patch): **70.5 t/s decode, 560 t/s prefill** with MTP, against mainline's 58.2 / 514 on the same config. The greedy text drifts after 90 words; the KLD gate is still open (Q12).
 - Peak 54 °C, no aborts.
+
+## 2026-12-05 — Q12: KLD gate for the junkgpulab fork
+
+The fork was measured against stock mainline on the same Qwen4 UD-Q4_K_XL weights: 8x512 tokens, as in H30.
+
+| Arm | Mean KLD | Same top |
+|---|---|---|
+| ub 512 | 0.0102 | 96.5% |
+| ub 8 | 0.0122 | 96.5% |
+
+Both are under the H30 fp16-only yardstick of 0.018. The PPL ratio is 0.996–0.999 ± 0.004. **Pass**: the Q11b serve command stands. Peak temperature was 55 °C.
