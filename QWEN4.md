@@ -210,6 +210,30 @@ the second one. Driver: `scripts/qwen4/run-q15-cache.sh`. Data: `results/q15-cac
   for not much gain. A 96k session would need about 3.5 GB, which doesn't fit under 16 GB in any case.
 - Peak temperature was 60 °C.
 
+### Q16: real opencode session (Phase 5 web bench), 2026-12-05
+
+The three-stage opencode v2 web build from [WEB_BENCH.md](WEB_BENCH.md), using the Q15 serve command with `CTX=102400`, index 2, site on :4002.
+Run with `CTX=102400 ./scripts/run-web-bench.sh junk <gguf> layer p5-qwen4-junk 2 <Q15 flags>`. The script gained a `junk` engine entry and a 15.5 GB anon RAM watchdog.
+
+| | Stage 1 | Stage 2 | Stage 3 | Total |
+|---|---|---|---|---|
+| Wall time | **119 s** | 696 s | 918 s | **2055 s** (includes the 322 s cold load) |
+| 27B Phase 5 (p5-fork-opencode) | 364 s | 689 s | 759 s | 2136 s |
+| Requests | 14 | 13 | 11 | 38 |
+| Generated tokens | 4,161 | 32,879 | 28,708 | 65,748 |
+| Prompt-cache hit rate | 92.9% | 99.1% | 91.1% | 94.0% (27B: 98.8%) |
+| Decode t/s (avg) | 56.1 | 45.5 | 38.8 | 47.5 (14.9–65.5) |
+
+- **Pass, 3/3 stages, one-shot, no malformed tool calls.** The site serves, `p5-qwen4-junk.service` is active, `public/game.js` is loaded via `<script src>`,
+  and the agent wrote and ran its own headless tests of the game logic. A hand play-test of the site is still outstanding.
+- MTP acceptance over the run: 68.8% (24,409/35,466). Hottest card 61 °C. The RAM watchdog never fired.
+- **It is only 4% faster end to end than the 27B**, even though decode is faster at every depth. Stage 1 was 3x faster, but stages 2–3 generated about as many
+  tokens as the 27B did, and decode slows with depth (38.8 t/s average in stage 3 at 50–69k context).
+- **One cache miss cost 140 s.** At the start of stage 3, after a 19,202-token generation, slot 1 held 68,471 tokens. The next request matched it below the
+  `-sps 0.9` threshold, so it went to empty slot 0 by LRU and re-prefilled all 68,496 tokens. Slot 1's 2,161 MiB state was also too big for the 2,048 MiB
+  RAM cache, so it was dropped. The reason the prefix diverged isn't confirmed; the likeliest cause is opencode rewriting the history of the long turn,
+  for example by dropping its reasoning. The only other miss was the 6.8k first request (11 s).
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
