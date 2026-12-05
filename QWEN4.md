@@ -9,7 +9,8 @@ rule zero, 200 W cap, 80 °C abort, at least 3 reps per arm. Two rules are speci
 2026-12-04):
 - **No disk placement.** The drives are slow HDDs. No `--lazy-mode on/auto`, no mmap page cache that can fall back to
   disk mid-run. Weights and the engram go in VRAM or pinned RAM: `--load-mode none --lazy-mode off`.
-- **RAM ceiling of 14 GB anon for model loads.** `scripts/qwen4/run-arm.sh` kills the server at 13.5 GB.
+- **RAM ceiling for model loads: 16 GB anon** since 2026-12-05. It was 14 GB through Q14b, when the drivers killed the
+  server at 13.5 GB. From Q15 on they kill it at 15.5 GB.
 
 ## Result
 
@@ -27,8 +28,11 @@ anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s,
 0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
 within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
 
-**Serve command for real work (Q14b, 2026-12-05):** the command above plus
-`-c 102400 --cache-ram 0 -np 2 -kvu -ctxcp 4 -sps 0.9`. Prompt reuse keeps working inside the 14 GB RAM ceiling. A
+**Serve command for real work (Q15, 2026-12-05):** the command above plus
+`-c 102400 -np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048`. That needs the 16 GB RAM ceiling: RAM peaks at about
+14.1 GB. Two unrelated requests back to back still push the session out of its slot, but it comes back from the RAM
+cache in 0.28 s. The cache covers sessions up to about 55k tokens; a longer one re-prefills after an eviction. Without
+the 16 GB ceiling, Q14b's version (`--cache-ram 0` in place of `--cache-ram 2048`) is the fallback. Prompt reuse keeps working inside the 14 GB RAM ceiling. A
 turn after a 31k-token prompt takes 0.23-0.30 s, against 54-62 s cold, and this holds after unrelated requests too.
 RAM levels off at 12.96 GB. See Q14 below.
 
@@ -181,6 +185,30 @@ Drivers: `scripts/qwen4/run-q14-cache.sh` and `run-q14b-cache.sh`. Data: `result
 - **Known edge case: two unrelated requests in a row.** If they arrive with no session turn between them, LRU will
   pick slot 0 for the second one and evict the session. The real check is a Phase 5-style opencode session on this
   command, which also tests a second long session. Peak temperature was 62 °C.
+
+### Q15: 2 GB host prompt cache (2026-12-05)
+
+The user raised the RAM ceiling to 16 GB, and the watchdog now kills the server at 15.5 GB. Q15 is Q14b plus
+`--cache-ram 2048`, a single lever. It tests the Q14b gap: two unrelated requests back to back, so LRU hands slot 0 to
+the second one. Driver: `scripts/qwen4/run-q15-cache.sh`. Data: `results/q15-cache.csv`.
+
+| Step | Re-prefilled | prompt_ms | Slot | Anon RAM |
+|---|---|---|---|---|
+| turn 1 (cold) | 31,294 | 53,967 | 0 | 12.77 GB |
+| turns 2-3 | 23-25 | 288-294 | 0 | 12.85 GB |
+| unrelated A | 30 | 275 | 1 | 14.01 GB (slot 0 saved to the cache) |
+| unrelated B | 27 | 234 | **0 (session evicted)** | 14.08 GB |
+| turn 4 | **21** | **284** | 1, restored from the cache | 13.20 GB |
+| turn 5 | 27 | 294 | 1 | 13.22 GB |
+| control (`cache_prompt=false`) | 31,611 | 54,009 | 1 | 13.21 GB |
+
+- **Pass.** The session survives a double eviction. It is restored from host RAM in about 0.24 s and then
+  re-prefills only the new turn.
+- **Size:** a cached 31.5k-token session takes about 1.16 GB, around 37 KB per token including the GDN state. So 2048
+  MiB holds one session of up to about 55k tokens; a longer session falls back to re-prefill after an eviction.
+- **Why not a bigger cache:** the step to 2.5 GB would put the peak at about 15.4 GB, against the 15.5 GB watchdog,
+  for not much gain. A 96k session would need about 3.5 GB, which doesn't fit under 16 GB in any case.
+- Peak temperature was 60 °C.
 
 ## Why the MoE is not 3-4x faster
 

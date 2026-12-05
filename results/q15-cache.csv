@@ -1,0 +1,9 @@
+step,prompt_n,prompt_ms,cache_n,anon_gb
+turn1,31294,53967,0,12.77
+turn2,23,288,31353,12.85
+turn3,25,294,31435,12.85
+unrelatedA,30,275,0,14.01
+unrelatedB,27,234,0,14.08
+turn4,21,284,31504,13.20
+turn5,27,294,31584,13.22
+turn5-nocache,31611,54009,0,13.21

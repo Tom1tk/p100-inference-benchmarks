@@ -1704,3 +1704,10 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - **Q14b** (`-ctxcp 4 -sps 0.9`): every turn after the first took 0.23–0.30 s across 10 turns and 2 interleaved unrelated requests. Unrelated requests went to slot 1. Anon RAM levelled off at 12.96 GB.
 - The serve command for real use gains `-np 2 -kvu -ctxcp 4 -sps 0.9`.
 - Open: two unrelated requests back to back will still evict the session (LRU). The check is an opencode session.
+
+## 2026-12-05 — RAM ceiling raised to 16 GB; Q15: 2 GB host prompt cache
+
+- The user raised the model-load RAM ceiling from 14 to 16 GB (anon). Drivers now kill the server at 15.5 GB.
+- **Q15** is Q14b plus `--cache-ram 2048`. Two unrelated requests were sent back to back. The second one evicted the session from slot 0, and the next turn came back from the RAM cache with 21 tokens re-prefilled in 284 ms, against 54 s cold.
+- RAM peaked at 14.08 GB. A cached 31.5k session takes about 1.16 GB, so the 2 GB cache covers sessions up to about 55k tokens.
+- **The serve command for real use** gains `--cache-ram 2048` in place of `--cache-ram 0`.
