@@ -225,7 +225,7 @@ Run with `CTX=102400 ./scripts/run-web-bench.sh junk <gguf> layer p5-qwen4-junk 
 | Decode t/s (avg) | 56.1 | 45.5 | 38.8 | 47.5 (14.9–65.5) |
 
 - **Pass, 3/3 stages, one-shot, no malformed tool calls.** The site serves, `p5-qwen4-junk.service` is active, `public/game.js` is loaded via `<script src>`,
-  and the agent wrote and ran its own headless tests of the game logic. A hand play-test of the site is still outstanding.
+  and the agent wrote and ran its own headless tests of the game logic. **User play-test (2026-12-05): fish are catchable and the score increments cleanly, no issues.**
 - MTP acceptance over the run: 68.8% (24,409/35,466). Hottest card 61 °C. The RAM watchdog never fired.
 - **It is only 4% faster end to end than the 27B**, even though decode is faster at every depth. Stage 1 was 3x faster, but stages 2–3 generated about as many
   tokens as the 27B did, and decode slows with depth (38.8 t/s average in stage 3 at 50–69k context).
