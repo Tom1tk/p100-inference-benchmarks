@@ -1711,3 +1711,9 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - **Q15** is Q14b plus `--cache-ram 2048`. Two unrelated requests were sent back to back. The second one evicted the session from slot 0, and the next turn came back from the RAM cache with 21 tokens re-prefilled in 284 ms, against 54 s cold.
 - RAM peaked at 14.08 GB. A cached 31.5k session takes about 1.16 GB, so the 2 GB cache covers sessions up to about 55k tokens.
 - **The serve command for real use** gains `--cache-ram 2048` in place of `--cache-ram 0`.
+
+## 2026-12-05 — Q16: Qwen4 real opencode session (Phase 5 web bench)
+
+- Added a `junk` engine and a 15.5 GB anon RAM watchdog to `scripts/run-web-bench.sh`. Ran the Q15 serve command with `CTX=102400`, label `p5-qwen4-junk`, index 2 (:4002).
+- **ok, 2055 s end to end** (322 s load; stages 119 / 696 / 918 s), against 2136 s for the 27B. 3/3 stages, one-shot, no malformed tool calls. Peak 61 °C, cache hit rate 94.0%, MTP acceptance 68.8%.
+- One 68.5k full re-prefill (140 s) at the start of stage 3: the slot's similarity fell below `-sps 0.9` after a 19k-token turn, and its 2.16 GB state exceeded `--cache-ram 2048`. The cause of the divergence is unconfirmed. Details in QWEN4.md Q16.
