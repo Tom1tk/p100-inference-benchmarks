@@ -26,7 +26,10 @@ anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s,
 **Quality gate passed (Q12, 2026-12-05).** Against stock mainline, the fork's KLD is 0.010 on the prefill path and
 0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
 within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
-Still untested: context past 16k, and the 100k objective.
+
+**100k works (Q13, 2026-12-05).** Add `-c 102400 --cache-ram 0` to the command above. At a 96k prompt it gives 33.4
+t/s decode and 437 t/s prefill, against 20.0 / 207 t/s for the 27B at 100k (`h26-100k-mtp-kvq8`). Time to first token
+is 3.7 minutes, against 7.7 minutes for the 27B. VRAM is 13.2 + 15.4 GB, so card 1 has less than 1 GB to spare.
 
 ## Model and files
 
@@ -106,6 +109,31 @@ The lmstudio file embeds a 14.1 GB Q5_0 engram, which would break the RAM ceilin
 through `--ple`; mainline lets a one-tensor engram file replace the built-in table. RAM stayed at 12.3 GB, which
 confirms the swap. No KLD check was run, because a quant with no speed gain can't win.
 
+### Q13: depth sweep (2026-12-05)
+
+One load of the Q11b command at `-c 102400 --cache-ram 0`, then one request per depth with `cache_prompt` off. The
+prompt is a prefix of `prompts/h26-100k-prompt.txt`, with 200 tokens out. Driver: `scripts/qwen4/run-q13-depth.sh`.
+Data: `results/q13-depth.csv`. `--cache-ram 0` stops the host prompt cache (8 GB by default) from breaking the RAM
+ceiling. Anon RAM stayed at 12.8 GB.
+
+| Prompt tokens | Prefill t/s | Decode t/s | MTP acceptance | Peak °C |
+|---|---|---|---|---|
+| 887 (Q11b) | 560 | 70.5 | 0.74 | 54 |
+| 16,129 | 608 | 53.5 | 0.60 | 57 |
+| 33,358 | 581 | 46.8 | 0.58 | 60 |
+| 65,235 | 498 | 40.7 | 0.69 | 62 |
+| 96,247 | 437 | 33.4 | 0.69 | 64 |
+
+- **Decode falls about 38% from 16k to 96k**, roughly linearly with depth. That fits the dense-mask QSA attention of
+  upstream #28734. A real sparse top-k kernel would be the lever, if one lands.
+- **Acceptance did not fall with depth**, so the decode drop comes from the target model's step, not from MTP.
+- **Prefill falls 28% from 16k to 96k.** That is gentler than the 27B's 34% from 16k to 100k (H13), and starts about
+  2x higher.
+- **The output was coherent at every depth.** Each response is a proper three-bullet summary of the source files
+  (`logs/qwen4/q13-depth-*.resp.json`).
+- **VRAM:** card 1 reaches 15.4 of 16.3 GB, so there is no room for a bigger context or a larger `-ub`. KV q8_0 would
+  free some, but it is a separate lever with a quality cost, and nothing needs it yet.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
@@ -165,5 +193,5 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 
 ## Next
 
-- Push context toward 100k on the fork. Watch decode against depth, given #28734.
+- Track upstream #28734 (sparse top-k QSA kernel). It is the only lever on the depth decay.
 - Rebase the fork onto current mainline if long context shows missing fixes.

@@ -1681,3 +1681,18 @@ The fork was measured against stock mainline on the same Qwen4 UD-Q4_K_XL weight
 | ub 8 | 0.0122 | 96.5% |
 
 Both are under the H30 fp16-only yardstick of 0.018. The PPL ratio is 0.996–0.999 ± 0.004. **Pass**: the Q11b serve command stands. Peak temperature was 55 °C.
+
+## 2026-12-05 — Q13: Qwen4 depth sweep to 96k
+
+One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one request per depth.
+
+| Prompt tokens | Prefill t/s | Decode t/s |
+|---|---|---|
+| 16k | 608 | 53.5 |
+| 33k | 581 | 46.8 |
+| 65k | 498 | 40.7 |
+| 96k | 437 | 33.4 |
+
+- At 96k this beats the 27B's 100k result (20.0 / 207) by 67% on decode and 111% on prefill. Time to first token is 3.7 minutes.
+- VRAM is 13.2 + 15.4 GB, anon RAM 12.8 GB, peak 64 °C, no aborts.
+- MTP acceptance held at 0.58–0.69. The decode decay is the dense-mask QSA (#28734).
