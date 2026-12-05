@@ -233,4 +233,4 @@ MTP acceptance over the run: 66.0% (46149/69960). Hottest card 65 °C. Prefill a
 most requests re-prefill only a few hundred uncached tokens. The run is decode-bound.
 
 Qwen4-35B-A3B on the junkgpulab fork (Q15 serve command, 100k ctx), `p5-qwen4-junk`: **2055 s** (322 s load; stages 119 / 696 / 918 s), 3/3, one-shot,
-0 malformed tool calls, cache hit rate 94.0%, decode 47.5 t/s average, MTP 68.8%, 61 °C. One 140 s full re-prefill in stage 3. See [QWEN4.md](QWEN4.md) Q16.
+0 malformed tool calls, cache hit rate 94.0%, decode 47.5 t/s average, MTP 68.8%, 61 °C. One 140 s full re-prefill in stage 3. User play-test passed. See [QWEN4.md](QWEN4.md) Q16.
