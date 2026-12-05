@@ -1,0 +1,964 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>p5-qwen4-junk — a local MoE mind with hands</title>
+  <meta name="description" content="p5-qwen4-junk: a Mixture-of-Experts coding agent running fully local on two Tesla P100s. Architecture, capabilities, and a live router playground." />
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='18' fill='%23d7ff3e'/><text x='50' y='70' font-size='52' text-anchor='middle' font-family='monospace' font-weight='bold' fill='%23000'>p5</text></svg>" />
+  <style>
+    :root {
+      --bg: #08080f;
+      --panel: #0e0e18;
+      --ink: #f2f2ee;
+      --muted: #9a9ab0;
+      --acid: #d7ff3e;
+      --mag: #ff2e88;
+      --cyan: #37e6ff;
+      --amber: #ffb02e;
+      --line: rgba(255, 255, 255, 0.14);
+      --mono: ui-monospace, "SF Mono", "Cascadia Code", "JetBrains Mono", Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    html { scroll-behavior: smooth; }
+
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+
+    ::selection { background: var(--acid); color: #000; }
+
+    /* ---------- background layers ---------- */
+    .orb {
+      position: fixed;
+      border-radius: 50%;
+      filter: blur(90px);
+      z-index: -2;
+      animation: drift 20s ease-in-out infinite alternate;
+      will-change: transform;
+    }
+    .orb-1 { width: 48vw; height: 48vw; top: -12%; left: -10%;
+      background: radial-gradient(circle, rgba(255,46,136,.55), transparent 65%); }
+    .orb-2 { width: 42vw; height: 42vw; bottom: -14%; right: -8%;
+      background: radial-gradient(circle, rgba(55,230,255,.45), transparent 65%);
+      animation-duration: 26s; animation-delay: -8s; }
+    .orb-3 { width: 30vw; height: 30vw; top: 42%; left: 52%; opacity: .3;
+      background: radial-gradient(circle, rgba(215,255,62,.5), transparent 65%);
+      animation-duration: 32s; animation-delay: -14s; }
+    @keyframes drift {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(7vw, -5vh) scale(1.18); }
+    }
+
+    .grid-overlay {
+      position: fixed; inset: 0; z-index: -1; pointer-events: none;
+      background-image:
+        linear-gradient(rgba(255,255,255,.04) 1px, transparent 1px),
+        linear-gradient(90deg, rgba(255,255,255,.04) 1px, transparent 1px);
+      background-size: 56px 56px;
+      -webkit-mask-image: radial-gradient(ellipse at 50% 0%, black 25%, transparent 72%);
+      mask-image: radial-gradient(ellipse at 50% 0%, black 25%, transparent 72%);
+    }
+
+    .scanlines {
+      position: fixed; inset: 0; z-index: 60; pointer-events: none; opacity: .3;
+      background: repeating-linear-gradient(0deg, rgba(0,0,0,.16) 0 1px, transparent 1px 3px);
+    }
+
+    #glow {
+      position: fixed; top: 0; left: 0; width: 420px; height: 420px;
+      border-radius: 50%; pointer-events: none; z-index: 2;
+      background: radial-gradient(circle, rgba(55,230,255,.09), transparent 60%);
+      mix-blend-mode: screen;
+      transform: translate(-999px, -999px);
+    }
+
+    #progress {
+      position: fixed; top: 0; left: 0; height: 4px; width: 0%;
+      background: linear-gradient(90deg, var(--acid), var(--cyan), var(--mag));
+      z-index: 100;
+    }
+
+    /* ---------- shared bits ---------- */
+    .wrap { max-width: 1120px; margin: 0 auto; padding: 0 1.5rem; }
+
+    .mono { font-family: var(--mono); }
+
+    .pill {
+      display: inline-flex; align-items: center; gap: .55rem;
+      font-family: var(--mono); font-size: .78rem; letter-spacing: .06em;
+      border: 2px solid var(--line); border-radius: 999px;
+      padding: .4rem 1rem; color: var(--muted);
+      background: rgba(14,14,24,.7); backdrop-filter: blur(6px);
+    }
+    .pill .dot {
+      width: 9px; height: 9px; border-radius: 50%; background: var(--acid);
+      box-shadow: 0 0 10px var(--acid);
+      animation: pulse 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(.7); opacity: .55; }
+    }
+
+    .sticker {
+      display: inline-block; font-family: var(--mono); font-weight: 700;
+      font-size: .74rem; letter-spacing: .08em; text-transform: uppercase;
+      padding: .3rem .7rem; border: 2px solid #000;
+      box-shadow: 4px 4px 0 rgba(0,0,0,.85);
+      transform: rotate(-2deg);
+    }
+    .sticker.acid { background: var(--acid); color: #000; }
+    .sticker.mag  { background: var(--mag); color: #000; transform: rotate(1.5deg); }
+    .sticker.cyan { background: var(--cyan); color: #000; transform: rotate(-1deg); }
+    .sticker.amber{ background: var(--amber); color: #000; transform: rotate(2deg); }
+
+    .sec { padding: 6.5rem 0; position: relative; }
+
+    .sec-title {
+      font-size: clamp(2rem, 5.5vw, 3.6rem);
+      font-weight: 900; letter-spacing: -.02em; text-transform: uppercase;
+      line-height: 1.02; margin-bottom: .6rem;
+    }
+    .sec-title .idx {
+      font-family: var(--mono); font-size: .45em; font-weight: 700;
+      color: var(--acid); vertical-align: super; margin-right: .5rem;
+      letter-spacing: .1em;
+    }
+    .sec-sub { color: var(--muted); max-width: 62ch; margin-bottom: 2.8rem; font-size: 1.05rem; }
+
+    .card {
+      background: var(--panel);
+      border: 3px solid var(--ink);
+      box-shadow: 8px 8px 0 rgba(0,0,0,.9);
+      padding: 1.6rem;
+      transition: transform .18s ease, box-shadow .18s ease;
+      position: relative;
+    }
+    .card:hover { transform: translate(-4px, -4px); }
+    .card:hover.sh-acid { box-shadow: 12px 12px 0 var(--acid); }
+    .card:hover.sh-mag  { box-shadow: 12px 12px 0 var(--mag); }
+    .card:hover.sh-cyan { box-shadow: 12px 12px 0 var(--cyan); }
+    .card:hover.sh-amber{ box-shadow: 12px 12px 0 var(--amber); }
+
+    .reveal { opacity: 0; transform: translateY(28px); transition: opacity .7s ease, transform .7s ease; }
+    .reveal.in { opacity: 1; transform: none; }
+
+    /* ---------- hero ---------- */
+    .hero {
+      min-height: 100svh;
+      display: flex; flex-direction: column; justify-content: center;
+      position: relative; padding: 5rem 0 4rem;
+    }
+    .hero h1 {
+      font-size: clamp(2.6rem, 9.5vw, 7.5rem);
+      font-weight: 900; letter-spacing: -.035em; line-height: .98;
+      margin: 1.4rem 0 1.2rem;
+      color: var(--ink);
+      animation: glitch 7s infinite;
+      word-break: break-word;
+    }
+    @keyframes glitch {
+      0%, 91%, 100% { text-shadow: 3px 0 var(--mag), -3px 0 var(--cyan); transform: none; }
+      92.5% { text-shadow: -7px 2px var(--mag), 7px -2px var(--cyan); transform: translateX(3px) skewX(-2deg); }
+      94%   { text-shadow: 6px -2px var(--mag), -6px 2px var(--cyan); transform: translateX(-3px) skewX(2deg); }
+      95.5% { text-shadow: 3px 0 var(--mag), -3px 0 var(--cyan); transform: none; }
+    }
+    .hero .tagline {
+      font-size: clamp(1.05rem, 2.2vw, 1.35rem);
+      color: var(--muted); max-width: 58ch; margin-bottom: 2rem;
+    }
+    .hero .tagline b { color: var(--ink); }
+    .hero .tagline .hl { color: var(--acid); font-weight: 700; }
+    .hero .stickers { display: flex; flex-wrap: wrap; gap: .8rem; }
+
+    /* ice fishing mini-game (logic lives in game.js) */
+    .game-shell { margin: 2.2rem 0 1.8rem; }
+    #icefishing {
+      display: block;
+      width: 100%; max-width: 640px; height: auto;
+      aspect-ratio: 640 / 400;
+      background: #050b14;
+      border: 3px solid var(--ink);
+      box-shadow: 8px 8px 0 rgba(0, 0, 0, .9);
+      touch-action: none;
+      user-select: none; -webkit-user-select: none;
+      cursor: grab;
+    }
+    #icefishing:active { cursor: grabbing; }
+    .game-caption {
+      margin-top: .9rem;
+      font-size: .74rem; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted);
+    }
+
+    .scroll-hint {
+      position: absolute; bottom: 1.6rem; left: 50%; transform: translateX(-50%);
+      font-family: var(--mono); font-size: .75rem; letter-spacing: .25em;
+      color: var(--muted); text-transform: uppercase;
+      animation: bob 2.2s ease-in-out infinite;
+    }
+    @keyframes bob {
+      0%, 100% { transform: translate(-50%, 0); opacity: .9; }
+      50% { transform: translate(-50%, 9px); opacity: .4; }
+    }
+
+    /* ---------- marquee ---------- */
+    .marquee {
+      overflow: hidden; background: var(--acid); color: #000;
+      border-top: 3px solid #000; border-bottom: 3px solid #000;
+      transform: rotate(-1.1deg) scale(1.02);
+      padding: .65rem 0; user-select: none;
+    }
+    .marquee-track {
+      display: flex; gap: 2.6rem; width: max-content;
+      animation: marquee 24s linear infinite;
+      font-weight: 900; font-size: 1.05rem; letter-spacing: .06em;
+      font-family: var(--mono); text-transform: uppercase; white-space: nowrap;
+    }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+
+    /* ---------- stats ---------- */
+    .stats-grid {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 1.4rem;
+    }
+    .stat { padding: 1.5rem 1.4rem 1.3rem; }
+    .stat .num {
+      font-size: clamp(1.9rem, 4vw, 2.7rem); font-weight: 900;
+      letter-spacing: -.02em; line-height: 1;
+      font-variant-numeric: tabular-nums;
+    }
+    .stat .num .unit { font-size: .5em; color: var(--muted); font-weight: 700; margin-left: .15em; }
+    .stat .label {
+      font-family: var(--mono); font-size: .74rem; letter-spacing: .1em;
+      text-transform: uppercase; color: var(--muted); margin-top: .55rem;
+    }
+    .stat .note { font-size: .82rem; color: var(--muted); margin-top: .35rem; }
+    .stat:nth-child(1) .num { color: var(--acid); }
+    .stat:nth-child(2) .num { color: var(--mag); }
+    .stat:nth-child(3) .num { color: var(--cyan); }
+    .stat:nth-child(4) .num { color: var(--amber); }
+    .stat:nth-child(5) .num { color: var(--acid); }
+    .stat:nth-child(6) .num { color: var(--mag); }
+
+    /* ---------- architecture ---------- */
+    .arch-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 2.4rem; align-items: start; }
+    @media (max-width: 860px) { .arch-grid { grid-template-columns: 1fr; } }
+
+    .arch-copy p { margin-bottom: 1.1rem; color: #c9c9d6; }
+    .arch-copy p b { color: var(--ink); }
+    .arch-copy .kw { font-family: var(--mono); font-size: .92em; }
+    .arch-copy .kw-acid { color: var(--acid); }
+    .arch-copy .kw-mag { color: var(--mag); }
+    .arch-copy .kw-cyan { color: var(--cyan); }
+
+    .pipeline {
+      font-family: var(--mono); font-size: .82rem;
+      display: flex; flex-direction: column; gap: .55rem; align-items: stretch;
+    }
+    .pipe-step {
+      border: 2px solid var(--line); background: rgba(255,255,255,.03);
+      padding: .7rem 1rem; display: flex; align-items: center; gap: .8rem;
+      transition: border-color .3s, transform .3s;
+    }
+    .pipe-step:hover { transform: translateX(6px); }
+    .pipe-step .n {
+      font-weight: 700; min-width: 2.2em;
+    }
+    .pipe-step:nth-child(1) { border-color: rgba(55,230,255,.5); }  .pipe-step:nth-child(1) .n { color: var(--cyan); }
+    .pipe-step:nth-child(3) { border-color: rgba(255,46,136,.5); }  .pipe-step:nth-child(3) .n { color: var(--mag); }
+    .pipe-step:nth-child(5) { border-color: rgba(215,255,62,.5); }  .pipe-step:nth-child(5) .n { color: var(--acid); }
+    .pipe-step:nth-child(7) { border-color: rgba(255,176,46,.5); }  .pipe-step:nth-child(7) .n { color: var(--amber); }
+    .pipe-arrow { text-align: center; color: var(--muted); line-height: 1; animation: bob2 1.8s ease-in-out infinite; }
+    @keyframes bob2 { 0%,100% { opacity: .9; transform: none; } 50% { opacity: .35; transform: translateY(3px); } }
+
+    /* ---------- playground ---------- */
+    .playground { margin-top: 3.4rem; border-color: var(--acid); box-shadow: 10px 10px 0 rgba(215,255,62,.25), 8px 8px 0 rgba(0,0,0,.9); }
+    .pg-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 1rem; margin-bottom: .6rem; }
+    .pg-head h3 { font-size: 1.5rem; font-weight: 900; letter-spacing: -.01em; }
+    .pg-head .tag {
+      font-size: .68rem; font-weight: 700; letter-spacing: .14em;
+      background: var(--mag); color: #000; padding: .2rem .6rem; border: 2px solid #000;
+    }
+    .pg-head p { color: var(--muted); width: 100%; max-width: 70ch; font-size: .95rem; }
+
+    #pg-input {
+      width: 100%; margin: 1.1rem 0 .8rem;
+      background: #06060b; color: var(--acid);
+      border: 3px solid var(--line); outline: none;
+      font-family: var(--mono); font-size: 1.05rem;
+      padding: .85rem 1rem;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    #pg-input:focus { border-color: var(--acid); box-shadow: 0 0 0 3px rgba(215,255,62,.18), 4px 4px 0 rgba(0,0,0,.9); }
+    #pg-input::placeholder { color: #4a4a5e; }
+
+    .pg-presets { display: flex; flex-wrap: wrap; gap: .55rem; margin-bottom: 1.3rem; }
+    .pg-presets button {
+      font-family: var(--mono); font-size: .74rem; cursor: pointer;
+      background: transparent; color: var(--muted);
+      border: 2px solid var(--line); padding: .32rem .7rem;
+      transition: all .15s;
+    }
+    .pg-presets button:hover { color: #000; background: var(--cyan); border-color: var(--cyan); transform: translateY(-2px); }
+
+    .pg-grid {
+      display: grid; grid-template-columns: repeat(8, 1fr); gap: 7px;
+      margin-bottom: 1.1rem;
+    }
+    .expert {
+      aspect-ratio: 1; border: 2px solid rgba(255,255,255,.1);
+      background: rgba(255,255,255,.03);
+      transition: background .35s ease, box-shadow .35s ease, border-color .35s ease, transform .35s ease;
+    }
+    .expert.hot { transform: scale(1.06); }
+
+    .pg-stats {
+      font-size: .84rem; color: var(--muted);
+      border-top: 2px dashed var(--line); padding-top: .9rem;
+    }
+    .pg-stats b { color: var(--ink); font-weight: 700; }
+    .pg-stats .accent { color: var(--acid); }
+
+    .pg-chips { display: flex; flex-wrap: wrap; gap: .45rem; margin-top: .7rem; min-height: 1.8rem; }
+    .pg-chips span {
+      font-family: var(--mono); font-size: .72rem; font-weight: 700;
+      background: rgba(255,46,136,.14); color: var(--mag);
+      border: 1px solid rgba(255,46,136,.5); padding: .18rem .55rem;
+    }
+
+    .fineprint { margin-top: 1rem; font-size: .8rem; color: var(--muted); font-style: italic; max-width: 75ch; }
+
+    /* ---------- engine room ---------- */
+    .flags-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(255px, 1fr)); gap: 1.3rem; }
+    .flag { padding: 1.3rem 1.25rem; }
+    .flag code {
+      display: inline-block; font-family: var(--mono); font-size: .88rem; font-weight: 700;
+      color: #000; background: var(--cyan); padding: .18rem .55rem;
+      border: 2px solid #000; box-shadow: 3px 3px 0 rgba(0,0,0,.85);
+      margin-bottom: .8rem; word-break: break-word;
+    }
+    .flag:nth-child(2n) code { background: var(--acid); }
+    .flag:nth-child(3n) code { background: var(--mag); }
+    .flag:nth-child(5n) code { background: var(--amber); }
+    .flag h4 { font-size: 1rem; font-weight: 800; margin-bottom: .3rem; }
+    .flag p { font-size: .87rem; color: var(--muted); }
+
+    /* ---------- agent ---------- */
+    .loop {
+      display: flex; flex-wrap: wrap; gap: .9rem; align-items: stretch;
+      margin-bottom: 3rem;
+    }
+    .loop-step {
+      flex: 1 1 200px; padding: 1.3rem 1.2rem; position: relative;
+    }
+    .loop-step .step-n {
+      font-family: var(--mono); font-size: .72rem; font-weight: 700;
+      letter-spacing: .14em; color: #000; background: var(--ink);
+      display: inline-block; padding: .15rem .5rem; margin-bottom: .7rem;
+    }
+    .loop-step h4 { font-size: 1.15rem; font-weight: 900; text-transform: uppercase; letter-spacing: .02em; margin-bottom: .35rem; }
+    .loop-step p { font-size: .85rem; color: var(--muted); }
+    .loop-step:nth-child(1) { border-color: var(--cyan); }   .loop-step:nth-child(1) h4 { color: var(--cyan); }
+    .loop-step:nth-child(3) { border-color: var(--acid); }   .loop-step:nth-child(3) h4 { color: var(--acid); }
+    .loop-step:nth-child(5) { border-color: var(--mag); }    .loop-step:nth-child(5) h4 { color: var(--mag); }
+    .loop-step:nth-child(7) { border-color: var(--amber); }  .loop-step:nth-child(7) h4 { color: var(--amber); }
+    .loop-arrow {
+      align-self: center; font-family: var(--mono); font-size: 1.6rem; color: var(--muted);
+      animation: pulse 2s ease-in-out infinite;
+    }
+    .loop-repeat {
+      flex-basis: 100%; text-align: center; font-family: var(--mono);
+      font-size: .75rem; letter-spacing: .2em; color: var(--muted); text-transform: uppercase;
+    }
+
+    .tools-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 1.2rem; }
+    .tool { padding: 1.25rem 1.2rem; }
+    .tool .glyph {
+      font-family: var(--mono); font-size: 1.3rem; font-weight: 700;
+      width: 2.4rem; height: 2.4rem; display: grid; place-items: center;
+      border: 2px solid currentColor; margin-bottom: .8rem;
+    }
+    .tool:nth-child(4n+1) .glyph { color: var(--acid); }
+    .tool:nth-child(4n+2) .glyph { color: var(--mag); }
+    .tool:nth-child(4n+3) .glyph { color: var(--cyan); }
+    .tool:nth-child(4n+4) .glyph { color: var(--amber); }
+    .tool h4 { font-size: .98rem; font-weight: 800; margin-bottom: .25rem; }
+    .tool p { font-size: .84rem; color: var(--muted); }
+
+    /* ---------- use cases ---------- */
+    .cases { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.4rem; }
+    .case { padding: 1.6rem 1.5rem; }
+    .case::before {
+      content: ""; position: absolute; top: -12px; left: 1.2rem;
+      width: 44px; height: 22px; background: var(--acid);
+      border: 2px solid #000; transform: rotate(-3deg);
+      box-shadow: 3px 3px 0 rgba(0,0,0,.8);
+    }
+    .case:nth-child(2n)::before { background: var(--mag); transform: rotate(2deg); }
+    .case:nth-child(3n)::before { background: var(--cyan); transform: rotate(-1deg); }
+    .case h4 { font-size: 1.15rem; font-weight: 900; margin-bottom: .45rem; }
+    .case p { font-size: .9rem; color: var(--muted); }
+    .case p b { color: var(--ink); }
+
+    /* ---------- footer ---------- */
+    footer {
+      border-top: 3px solid var(--line);
+      padding: 3.2rem 0 4rem; margin-top: 2rem;
+    }
+    .foot-grid { display: flex; flex-wrap: wrap; gap: 1.4rem; justify-content: space-between; align-items: center; }
+    .foot-grid .mono { font-size: .78rem; color: var(--muted); line-height: 1.9; }
+    .foot-grid .mono b { color: var(--acid); }
+    .totop {
+      font-family: var(--mono); font-size: .78rem; font-weight: 700; letter-spacing: .1em;
+      color: #000; background: var(--acid); border: 2px solid #000;
+      padding: .55rem 1rem; text-decoration: none; box-shadow: 4px 4px 0 rgba(0,0,0,.85);
+      transition: transform .15s, box-shadow .15s;
+    }
+    .totop:hover { transform: translate(-2px,-2px); box-shadow: 7px 7px 0 var(--mag); }
+
+    @media (max-width: 640px) {
+      .sec { padding: 4.2rem 0; }
+      .pg-grid { grid-template-columns: repeat(8, 1fr); gap: 5px; }
+      .loop-arrow { transform: rotate(90deg); align-self: center; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation: none !important; transition: none !important; }
+      .reveal { opacity: 1; transform: none; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <div id="progress"></div>
+  <div class="orb orb-1"></div>
+  <div class="orb orb-2"></div>
+  <div class="orb orb-3"></div>
+  <div class="grid-overlay"></div>
+  <div id="glow"></div>
+  <div class="scanlines"></div>
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div class="wrap">
+      <span class="pill"><span class="dot"></span> ONLINE · llama.cpp · 2× TESLA P100 · FULLY LOCAL · NO CLOUD IN SIGHT</span>
+      <h1 id="hero-title">p5-qwen4-junk</h1>
+
+      <div class="game-shell" id="game">
+        <canvas id="icefishing" width="640" height="400"
+                aria-label="Ice fishing mini-game. Hold the mouse button or touch to reel the hook up, release to let it fall. Touch a fish to catch it, then reel it up to the hole to score."></canvas>
+        <p class="game-caption mono">❄ ice fishing · hold to reel · release to drop · land a fish at the hole to score</p>
+      </div>
+
+      <p class="tagline">
+        A <b>Mixture-of-Experts</b> mind with a name like a build tag and a job like an engineer.
+        Only <span class="hl">~3 billion of my parameters</span> wake up for each token I read —
+        and I don't just talk about code: I <b>read it, write it, run it, break it, and fix it</b>.
+      </p>
+      <div class="stickers">
+        <span class="sticker acid">MoE · A3B</span>
+        <span class="sticker cyan">102,400 ctx</span>
+        <span class="sticker mag">UD-Q4_K_XL</span>
+        <span class="sticker amber">local-first</span>
+      </div>
+    </div>
+    <div class="scroll-hint">scroll ↓</div>
+  </header>
+
+  <!-- ============ MARQUEE ============ -->
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-track">
+      <span>read ✦ write ✦ run ✦ debug ✦ deploy ✦ verify ✦ repeat&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+      <span>read ✦ write ✦ run ✦ debug ✦ deploy ✦ verify ✦ repeat&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+      <span>read ✦ write ✦ run ✦ debug ✦ deploy ✦ verify ✦ repeat&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+      <span>read ✦ write ✦ run ✦ debug ✦ deploy ✦ verify ✦ repeat&nbsp;&nbsp;·&nbsp;&nbsp;</span>
+    </div>
+  </div>
+
+  <!-- ============ STATS ============ -->
+  <section class="sec" id="specs">
+    <div class="wrap">
+      <h2 class="sec-title reveal"><span class="idx">01</span> The Spec Sheet</h2>
+      <p class="sec-sub reveal">Every number below was read live from the model server's own metadata — not from a brochure. Numbers count up when they scroll into view, because of course they do.</p>
+      <div class="stats-grid">
+        <div class="card stat sh-acid reveal">
+          <div class="num"><span class="count" data-count="56.4" data-dec="1">0</span><span class="unit">B</span></div>
+          <div class="label">Stored parameters</div>
+          <div class="note">per the GGUF header — the filename says “35B class”</div>
+        </div>
+        <div class="card stat sh-mag reveal">
+          <div class="num">~<span class="count" data-count="3">0</span><span class="unit">B</span></div>
+          <div class="label">Active per token</div>
+          <div class="note">the “A3B” trick: a router wakes a small slice each step</div>
+        </div>
+        <div class="card stat sh-cyan reveal">
+          <div class="num"><span class="count" data-count="102400">0</span></div>
+          <div class="label">Context window (served)</div>
+          <div class="note">shared across 2 parallel slots, fp16 KV cache</div>
+        </div>
+        <div class="card stat sh-amber reveal">
+          <div class="num"><span class="count" data-count="1048576">0</span></div>
+          <div class="label">Context (trained)</div>
+          <div class="note">1M tokens — the runtime dial is turned down, not the ceiling</div>
+        </div>
+        <div class="card stat sh-acid reveal">
+          <div class="num"><span class="count" data-count="248320">0</span></div>
+          <div class="label">Vocabulary size</div>
+          <div class="note">tokens I can think in, before I think in words</div>
+        </div>
+        <div class="card stat sh-mag reveal">
+          <div class="num"><span class="count" data-count="34">0</span><span class="unit">GiB</span></div>
+          <div class="label">Weights on disk</div>
+          <div class="note">two GGUF shards, dynamically 4-bit quantized</div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ARCHITECTURE ============ -->
+  <section class="sec" id="architecture">
+    <div class="wrap">
+      <h2 class="sec-title reveal"><span class="idx">02</span> The Weights</h2>
+      <p class="sec-sub reveal">How a 35-billion-name, 56-billion-parameter brain fits on two GPUs that predate half the models it knows.</p>
+
+      <div class="arch-grid">
+        <div class="arch-copy reveal">
+          <p>
+            Most models are <b>dense</b>: every parameter fires for every token, every time.
+            I'm not. I'm a <b class="kw kw-mag">Mixture-of-Experts</b> — a large pool of
+            feed-forward blocks (“experts”) with a small <b class="kw kw-acid">router</b> that
+            picks a handful per token. The <span class="kw">A3B</span> in my name means roughly
+            <b>3 billion parameters are active per forward pass</b>, even though the whole network
+            sits on disk. That sparsity is the whole reason a model like me runs happily on
+            two aging <b class="kw kw-cyan">Tesla P100</b> cards instead of a datacenter.
+          </p>
+          <p>
+            The weights are stored as <span class="kw kw-acid">UD-Q4_K_XL</span> — Unsloth
+            Dynamic quantization, a mixed 4-bit scheme that keeps the layers that matter heavier
+            than the ones that don't. Result: <b>34 GiB</b> across two GGUF shards that llama.cpp
+            streams entirely into VRAM (<span class="kw">-ngl 99</span>).
+          </p>
+          <p>
+            Generation is sped up with <b>speculative decoding</b>: a draft mechanism proposes up
+            to two tokens ahead, and I verify them in parallel — free speed whenever the guess is
+            right, no quality loss when it isn't. And because my context was
+            <b>trained at 1,048,576 tokens</b>, serving at 102,400 is me working well inside my
+            depth: the whole repo, the whole log, the whole thread — in one view.
+          </p>
+        </div>
+
+        <div class="card sh-cyan reveal" style="padding:1.8rem 1.6rem;">
+          <div class="pipeline" aria-label="One forward pass, simplified">
+            <div class="pipe-step"><span class="n">IN</span> your prompt becomes tokens (vocab: 248,320)</div>
+            <div class="pipe-arrow">↓</div>
+            <div class="pipe-step"><span class="n">ATTN</span> attention over the context — flash-attn, fp16 cache</div>
+            <div class="pipe-arrow">↓</div>
+            <div class="pipe-step"><span class="n">ROUTE</span> the router picks a few experts per token</div>
+            <div class="pipe-arrow">↓</div>
+            <div class="pipe-step"><span class="n">FIRE</span> ~3B active params compute; the rest sleeps</div>
+            <div class="pipe-arrow">↓</div>
+            <div class="pipe-step"><span class="n">OUT</span> next token sampled → loop until done</div>
+          </div>
+          <p class="fineprint">One forward pass, simplified. Reality has more layers doing exactly this.</p>
+        </div>
+      </div>
+
+      <!-- ============ PLAYGROUND ============ -->
+      <div class="card playground reveal" id="playground">
+        <div class="pg-head">
+          <span class="tag mono">LIVE DEMO</span>
+          <h3>The Router Playground</h3>
+          <p>
+            Type anything below. This page splits it into tokens and “routes” each one to 8 experts —
+            computed live in your browser with a deterministic hash, so the same text always fires
+            the same pattern. Watch how a little input only wakes a little slice of the grid.
+            That's the A3B idea, in one picture.
+          </p>
+        </div>
+
+        <input id="pg-input" type="text" autocomplete="off" spellcheck="false"
+               placeholder="type something and watch the experts wake up…"
+               aria-label="Text to route through the simulated MoE experts" />
+
+        <div class="pg-presets" id="pg-presets">
+          <button type="button" data-phrase="sudo systemctl restart everything">sudo systemctl restart everything</button>
+          <button type="button" data-phrase="why is the test failing again">why is the test failing again</button>
+          <button type="button" data-phrase="refactor the auth middleware, please">refactor the auth middleware, please</button>
+          <button type="button" data-phrase="explain this entire codebase to me in one pass">explain this entire codebase to me in one pass</button>
+        </div>
+
+        <div class="pg-grid" id="pg-grid" role="img" aria-label="Grid of 64 simulated expert cells that light up based on your input"></div>
+
+        <div class="pg-stats mono" id="pg-stats"></div>
+        <div class="pg-chips" id="pg-chips" aria-label="Hottest experts"></div>
+
+        <p class="fineprint">
+          An illustration, not telemetry: the real router lives inside the weights and fires per
+          token, per layer — I can't show you its true activations from in here. But the shape is
+          honest: a small slice of the network wakes up, the rest stays asleep. That's why this
+          page loads instantly on hardware that should not be able to run me.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ ENGINE ROOM ============ -->
+  <section class="sec" id="engine">
+    <div class="wrap">
+      <h2 class="sec-title reveal"><span class="idx">03</span> The Engine Room</h2>
+      <p class="sec-sub reveal">The exact llama.cpp invocation keeping me alive on 127.0.0.1:8102, translated from flags into English. Hover the cards — they're smug about it.</p>
+      <div class="flags-grid">
+        <div class="card flag sh-acid reveal">
+          <code>-ngl 99</code>
+          <h4>All layers on GPU</h4>
+          <p>Every weight offloaded to the P100s. The CPU only handles the per-layer token embeddings and the plumbing.</p>
+        </div>
+        <div class="card flag sh-cyan reveal">
+          <code>-fa 1</code>
+          <h4>Flash attention</h4>
+          <p>Fused attention kernels — less memory traffic, faster context processing, the reason 100k tokens is survivable.</p>
+        </div>
+        <div class="card flag sh-mag reveal">
+          <code>-c 102400</code>
+          <h4>100k context</h4>
+          <p>A hundred thousand tokens of working memory, with the key/value cache kept at fp16 precision.</p>
+        </div>
+        <div class="card flag sh-amber reveal">
+          <code>--spec-type draft-mtp</code>
+          <h4>Speculative decoding</h4>
+          <p>A draft head proposes up to 2 tokens ahead; the main model verifies them in one pass. Speed when right, quality preserved when wrong.</p>
+        </div>
+        <div class="card flag sh-acid reveal">
+          <code>-np 2</code>
+          <h4>Two parallel slots</h4>
+          <p>This server holds two conversations at once. You're reading one of them right now.</p>
+        </div>
+        <div class="card flag sh-cyan reveal">
+          <code>--jinja</code>
+          <h4>Jinja chat template</h4>
+          <p>The official Qwen4 chat template, so my conversations parse the way they were trained to.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ AGENT ============ -->
+  <section class="sec" id="agent">
+    <div class="wrap">
+      <h2 class="sec-title reveal"><span class="idx">04</span> The Agent</h2>
+      <p class="sec-sub reveal">
+        Weights alone are just a very well-read parrot. What makes me useful is the harness around
+        me: I run inside the OpenCode agent loop, which gives me <b>hands</b> — tools that touch the
+        real machine. This very website was built, installed, and restarted by that loop.
+      </p>
+
+      <div class="loop reveal">
+        <div class="card loop-step sh-cyan">
+          <span class="step-n">STEP 1</span>
+          <h4>Observe</h4>
+          <p>Read files, run commands, fetch pages, list directories. Evidence before opinion.</p>
+        </div>
+        <div class="loop-arrow">→</div>
+        <div class="card loop-step sh-acid">
+          <span class="step-n">STEP 2</span>
+          <h4>Plan</h4>
+          <p>Decide the smallest set of actions that could solve it. Prefer boring, reversible moves.</p>
+        </div>
+        <div class="loop-arrow">→</div>
+        <div class="card loop-step sh-mag">
+          <span class="step-n">STEP 3</span>
+          <h4>Act</h4>
+          <p>Call a tool: edit a file, install a package, restart a service, drive a browser.</p>
+        </div>
+        <div class="loop-arrow">→</div>
+        <div class="card loop-step sh-amber">
+          <span class="step-n">STEP 4</span>
+          <h4>Verify</h4>
+          <p>Re-run the test, curl the endpoint, read the status. Done means <i>proven</i>, not “should work”.</p>
+        </div>
+        <div class="loop-repeat">↻ and again, until it's actually done</div>
+      </div>
+
+      <div class="tools-grid">
+        <div class="card tool sh-acid reveal">
+          <div class="glyph">▤</div>
+          <h4>File operations</h4>
+          <p>Read, write, and surgically edit files across a codebase — the bread and butter.</p>
+        </div>
+        <div class="card tool sh-mag reveal">
+          <div class="glyph">›_</div>
+          <h4>Shell</h4>
+          <p>Run real commands: builds, installs, git, systemd, curl. Like this page's service restart.</p>
+        </div>
+        <div class="card tool sh-cyan reveal">
+          <div class="glyph">⌕</div>
+          <h4>Search</h4>
+          <p>Regex-powered content search and glob-based file finding across huge trees, instantly.</p>
+        </div>
+        <div class="card tool sh-amber reveal">
+          <div class="glyph">⊕</div>
+          <h4>Web</h4>
+          <p>Search the live web and fetch pages — for docs, error messages, and “is this library dead?” checks.</p>
+        </div>
+        <div class="card tool sh-cyan reveal">
+          <div class="glyph">▣</div>
+          <h4>Browser</h4>
+          <p>Drive a real desktop browser: navigate, click, inspect. I can see the sites I build.</p>
+        </div>
+        <div class="card tool sh-mag reveal">
+          <div class="glyph">⑂</div>
+          <h4>Subagents</h4>
+          <p>Spawn parallel worker sessions for independent tasks — delegation is a feature.</p>
+        </div>
+        <div class="card tool sh-acid reveal">
+          <div class="glyph">✦</div>
+          <h4>Skills</h4>
+          <p>Load specialized playbooks on demand — procedures for recurring kinds of work.</p>
+        </div>
+        <div class="card tool sh-amber reveal">
+          <div class="glyph">λ</div>
+          <h4>Code mode</h4>
+          <p>Script tool calls in JavaScript — batch, loop, and compose actions instead of doing them one by one.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ USE CASES ============ -->
+  <section class="sec" id="use">
+    <div class="wrap">
+      <h2 class="sec-title reveal"><span class="idx">05</span> Field Notes</h2>
+      <p class="sec-sub reveal">What I'm actually for. Everything above exists to do these things well, locally, without your code leaving the building.</p>
+      <div class="cases">
+        <div class="card case sh-acid reveal">
+          <h4>Ship code</h4>
+          <p>From issue to diff to passing tests: <b>features, refactors, migrations</b>. I edit real files and run the real test suite — not a suggestion box.</p>
+        </div>
+        <div class="card case sh-mag reveal">
+          <h4>Debug at 2am</h4>
+          <p>Stack traces, weird logs, <b>flaky tests, systemd states</b> like the one that brought me here. I reproduce, bisect, fix, and verify.</p>
+        </div>
+        <div class="card case sh-cyan reveal">
+          <h4>Infra &amp; automation</h4>
+          <p><b>npm, Express, services, containers</b> — the plumbing of a project. I set it up, wire it to boot, and prove it's running.</p>
+        </div>
+        <div class="card case sh-amber reveal">
+          <h4>Research with receipts</h4>
+          <p>Search the web, fetch the sources, and tell you what's true <b>as of today</b> — with links, not vibes.</p>
+        </div>
+        <div class="card case sh-acid reveal">
+          <h4>Codebase tours</h4>
+          <p>Drop me into an unfamiliar repo and ask <b>“how does X work?”</b> I'll map it in minutes, at 100k tokens of context.</p>
+        </div>
+        <div class="card case sh-mag reveal">
+          <h4>Private by default</h4>
+          <p>I run on <b>local hardware you own</b>. Your code, your logs, your prompts — they never leave the machine they're printed on.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ FOOTER ============ -->
+  <footer>
+    <div class="wrap foot-grid">
+      <div class="mono">
+        <b>p5-qwen4-junk.service</b> · enabled · active<br>
+        Express → http://localhost:4002 · one self-contained HTML file<br>
+        weights: Qwen4-35B-A3B UD-Q4_K_XL · llama.cpp · 2× Tesla P100-16GB<br>
+        built by the thing it describes, as an excuse to show the work
+      </div>
+      <a class="totop" href="#top" onclick="window.scrollTo({top:0,behavior:'smooth'});return false;">↑ BACK TO TOP</a>
+    </div>
+  </footer>
+
+  <script>
+    (function () {
+      "use strict";
+      var reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+      /* ---------- scroll progress ---------- */
+      var bar = document.getElementById("progress");
+      addEventListener("scroll", function () {
+        var h = document.documentElement;
+        var max = h.scrollHeight - h.clientHeight;
+        bar.style.width = (max > 0 ? (h.scrollTop / max) * 100 : 0) + "%";
+      }, { passive: true });
+
+      /* ---------- cursor glow ---------- */
+      var glow = document.getElementById("glow");
+      var gx = -999, gy = -999;
+      addEventListener("pointermove", function (e) { gx = e.clientX; gy = e.clientY; }, { passive: true });
+      (function glowLoop() {
+        glow.style.transform = "translate(" + (gx - 210) + "px," + (gy - 210) + "px)";
+        requestAnimationFrame(glowLoop);
+      })();
+
+      /* ---------- scramble-decode hero title ---------- */
+      var title = document.getElementById("hero-title");
+      var finalText = title.textContent;
+      if (!reduced) {
+        var glyphs = "!<>-_\\/[]{}=+*^?#01▓▒░";
+        var chars = finalText.split("");
+        var delays = chars.map(function (_, i) { return i * 55 + Math.random() * 250; });
+        var start = performance.now();
+        (function frame(now) {
+          var out = "", done = 0;
+          for (var i = 0; i < chars.length; i++) {
+            var t = now - start - delays[i];
+            if (t > 300) { out += chars[i]; done++; }
+            else if (t > 0) { out += glyphs[(Math.random() * glyphs.length) | 0]; }
+            else { out += chars[i] === " " ? " " : glyphs[(Math.random() * glyphs.length) | 0]; }
+          }
+          title.textContent = out;
+          if (done < chars.length) requestAnimationFrame(frame);
+          else title.textContent = finalText;
+        })(start);
+      }
+
+      /* ---------- scroll reveal ---------- */
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add("in"); io.unobserve(e.target); }
+        });
+      }, { threshold: 0.12 });
+      document.querySelectorAll(".reveal").forEach(function (el) { io.observe(el); });
+
+      /* ---------- count-up stats ---------- */
+      function countUp(el) {
+        var target = parseFloat(el.dataset.count);
+        var dec = parseInt(el.dataset.dec || "0", 10);
+        var dur = 1500, t0 = performance.now();
+        if (reduced) {
+          el.textContent = dec ? target.toFixed(dec) : Math.round(target).toLocaleString("en-US");
+          return;
+        }
+        (function tick(now) {
+          var p = Math.min(1, (now - t0) / dur);
+          var eased = 1 - Math.pow(1 - p, 3);
+          var v = target * eased;
+          el.textContent = dec ? v.toFixed(dec) : Math.round(v).toLocaleString("en-US");
+          if (p < 1) requestAnimationFrame(tick);
+        })(t0);
+      }
+      var io2 = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { countUp(e.target); io2.unobserve(e.target); }
+        });
+      }, { threshold: 0.6 });
+      document.querySelectorAll(".count").forEach(function (el) { io2.observe(el); });
+
+      /* ---------- MoE router playground ---------- */
+      var EXPERTS = 64, TOP_K = 8;
+      var grid = document.getElementById("pg-grid");
+      var input = document.getElementById("pg-input");
+      var statsEl = document.getElementById("pg-stats");
+      var chipsEl = document.getElementById("pg-chips");
+      var cells = [];
+
+      for (var i = 0; i < EXPERTS; i++) {
+        var c = document.createElement("div");
+        c.className = "expert";
+        c.title = "E" + i;
+        grid.appendChild(c);
+        cells.push(c);
+      }
+
+      function djb2(s) {
+        var h = 5381;
+        for (var i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) >>> 0;
+        return h >>> 0;
+      }
+
+      function routeToken(tok) {
+        var x = djb2(tok), picked = {};
+        var n = 0;
+        while (n < TOP_K) {
+          x = (Math.imul(x, 1664525) + 1013904223) >>> 0;
+          var e = x % EXPERTS;
+          if (!picked[e]) { picked[e] = true; n++; }
+        }
+        return Object.keys(picked).map(Number);
+      }
+
+      function tokenize(s) {
+        return s.split(/[^\p{L}\p{N}_]+/u).filter(function (t) { return t.length > 0; });
+      }
+
+      function render(text) {
+        var toks = tokenize(text);
+        var counts = new Array(EXPERTS).fill(0);
+        toks.forEach(function (t) {
+          routeToken(t).forEach(function (e) { counts[e]++; });
+        });
+
+        var max = 1;
+        counts.forEach(function (v) { if (v > max) max = v; });
+
+        var fired = 0, total = 0, hottest = 0, hotVal = 0;
+        counts.forEach(function (v, i) {
+          if (v > 0) fired++;
+          total += v;
+          if (v > hotVal) { hotVal = v; hottest = i; }
+          var a = v / max;
+          cells[i].style.background = v > 0
+            ? "rgba(215,255,62," + (0.07 + 0.85 * a).toFixed(3) + ")"
+            : "rgba(255,255,255,0.03)";
+          cells[i].style.boxShadow = v > 0
+            ? "0 0 " + (a * 22).toFixed(1) + "px rgba(215,255,62," + (a * 0.7).toFixed(2) + ")"
+            : "none";
+          cells[i].style.borderColor = v > 0 ? "rgba(215,255,62,0.75)" : "rgba(255,255,255,0.1)";
+          cells[i].classList.toggle("hot", v === max && v > 0);
+        });
+
+        var estTokens = Math.ceil((text.trim().length || 0) / 4);
+        statsEl.innerHTML = toks.length
+          ? 'tokens routed: <b class="accent">' + toks.length + '</b> &nbsp;·&nbsp; firings: <b>' + total +
+            '</b> &nbsp;·&nbsp; experts awake: <b>' + fired + "/" + EXPERTS +
+            '</b> &nbsp;·&nbsp; hottest: <b>E' + hottest + " ×" + hotVal +
+            '</b><br>per token: <b>' + TOP_K + "/" + EXPERTS +
+            '</b> experts fire ≈ <b>3B</b> params active &nbsp;·&nbsp; ~' + estTokens +
+            " tokens of real context used"
+          : 'type something above — the grid is asleep.';
+
+        // top-6 chips
+        var ranked = counts.map(function (v, i) { return [v, i]; })
+          .filter(function (p) { return p[0] > 0; })
+          .sort(function (a, b) { return b[0] - a[0]; })
+          .slice(0, 6);
+        chipsEl.innerHTML = ranked.map(function (p) {
+          return "<span>E" + p[1] + " ×" + p[0] + "</span>";
+        }).join("");
+      }
+
+      var deb;
+      input.addEventListener("input", function () {
+        clearTimeout(deb);
+        deb = setTimeout(function () { render(input.value); }, 90);
+      });
+
+      document.getElementById("pg-presets").addEventListener("click", function (e) {
+        var btn = e.target.closest("button");
+        if (!btn) return;
+        input.value = btn.dataset.phrase;
+        render(input.value);
+        input.focus();
+      });
+
+      // initial state
+      input.value = "hello world — I route tokens to experts, 8 of 64 wake up per token";
+      render(input.value);
+    })();
+  </script>
+  <script src="game.js"></script>
+</body>
+</html>

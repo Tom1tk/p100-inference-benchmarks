@@ -2,7 +2,7 @@
 # Phase 5: agentic web-build benchmark for one model version.
 #
 # Usage: ./scripts/run-web-bench.sh <engine> <model-path> <split-mode> <label> <index> [extra llama-server args...]
-#   engine      pflash | buun | ik | ik-nonccl | mainline | fork (Tom1tk/llama.cpp-Pascal; export the serve env first)
+#   engine      pflash | buun | ik | ik-nonccl | mainline | fork (Tom1tk/llama.cpp-Pascal; export the serve env first) | junk (junkgpulab P100 fork)
 #   split-mode  see METHODOLOGY.md -- support differs per engine
 #   label       e.g. p5-buun-layer-q6k-mtp   (folder, systemd unit, and commit message all key off this)
 #   index       0,1,2,... unique per model version. Every port derives from it, so
@@ -30,6 +30,7 @@ STAGE_TIMEOUT="${STAGE_TIMEOUT:-3600}"
 LOAD_TIMEOUT="${LOAD_TIMEOUT:-900}" # model load is 4-8 min; 15 min covers disk contention
 
 ABORT_TEMP=80
+RAM_LIMIT="${RAM_LIMIT:-15500000000}"  # cgroup anon kill line: user ceiling 16 GB for model loads (2026-12-05)
 PREFLIGHT_TEMP=70
 
 # --- Arguments --------------------------------------------------------------
@@ -51,7 +52,8 @@ case "$ENGINE" in
     mainline) BIN=/root/dflash2-llama.cpp/build-cuda-p100/bin/llama-server ;;
     mainline-rebased) BIN=/root/dflash2-rebased/build-cuda-p100/bin/llama-server ;;   # pr-27342 rebased onto 75844307
     fork)   BIN=/root/llama.cpp-Pascal/build-cuda-p100/bin/llama-server ;;
-    *)      echo "ERROR: unknown engine '$ENGINE' (expected pflash|buun|ik|ik-nonccl|mainline|mainline-rebased|fork)" >&2; exit 2 ;;
+    junk)   BIN=/root/junk-llama.cpp-p100/build-p100/bin/llama-server ;;   # junkgpulab P100 fork (Qwen4, QWEN4.md)
+    *)      echo "ERROR: unknown engine '$ENGINE' (expected pflash|buun|ik|ik-nonccl|mainline|mainline-rebased|fork|junk)" >&2; exit 2 ;;
 esac
 
 [[ -x "$BIN"   ]] || { echo "ERROR: engine binary not found: $BIN" >&2; exit 2; }
@@ -143,6 +145,10 @@ echo "NOTE: model load takes 4-8 min with no output. This is not a hang."
 START=$(date +%s)
 CUDA_VISIBLE_DEVICES=0,1 "${SERVER_CMD[@]}" > "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
+( while kill -0 $SERVER_PID 2>/dev/null; do   # anon RAM watchdog (agent + npm count too)
+    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    [ "$a" -gt "$RAM_LIMIT" ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB, killing server" | tee -a "$SERVER_LOG"; kill $SERVER_PID; }
+    sleep 2; done ) &
 
 # Poll /health until the model is resident, or the server dies trying.
 deadline=$(( $(date +%s) + LOAD_TIMEOUT ))
