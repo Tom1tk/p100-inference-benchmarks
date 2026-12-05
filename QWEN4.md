@@ -295,3 +295,4 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 
 - Track upstream #28734 (sparse top-k QSA kernel). It is the only lever on the depth decay.
 - Rebase the fork onto current mainline if long context shows missing fixes.
+- **Q16 stage-3 cache miss (140 s, bites hard in real use):** waiting on the user's RAM upgrade. Then raise `--cache-ram` (about 2.2 GB for a 68k session, about 3.5 GB for 96k) and rerun Q16. A bigger cache only fixes the "state too big to save" half. Also check whether `-sps 0.9` still routes the request to the empty slot.
