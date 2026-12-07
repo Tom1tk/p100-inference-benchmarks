@@ -1743,4 +1743,4 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - **1311 s** end to end, against 2055 s for Q16 (the junk fork with MTP). Breakdown: 323 s load, then stages of 125 / 501 / 359 s.
 - 3/3 stages, one-shot, 0 malformed tool calls.
 - Cache hit rate 98.4%, decode 61.7 t/s on average, peak 56 °C. No full re-prefill.
-- This was the first run on the opencode background service. Play-test is pending.
+- This was the first run on the opencode background service. User play-test passed (arguably better than Q16).

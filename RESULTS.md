@@ -236,4 +236,4 @@ Qwen4-35B-A3B on the junkgpulab fork (Q15 serve command, 100k ctx), `p5-qwen4-ju
 0 malformed tool calls, cache hit rate 94.0%, decode 47.5 t/s average, MTP 68.8%, 61 °C. One 140 s full re-prefill in stage 3. User play-test passed. See [QWEN4.md](QWEN4.md) Q16.
 
 Qwen4-35B-A3B on the wispoffates fork (Q19 serve command, tensor split + P2P, no MTP, 100k ctx), `p5-qwen4-wisp`: **1311 s** (323 s load; stages 125 / 501 / 359 s), 3/3, one-shot,
-0 malformed tool calls, cache hit rate 98.4%, decode 61.7 t/s average, 56 °C. No full re-prefill. Play-test pending. See [QWEN4.md](QWEN4.md) Q20.
+0 malformed tool calls, cache hit rate 98.4%, decode 61.7 t/s average, 56 °C. No full re-prefill. User play-test passed (2026-12-07: "works perfectly", arguably better than the Q16 site). See [QWEN4.md](QWEN4.md) Q20.

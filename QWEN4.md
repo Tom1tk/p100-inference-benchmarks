@@ -295,7 +295,7 @@ Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHIT
 | Requests / generated tokens | | 24 / 58,112 |
 | Peak temperature | 61 °C | 56 °C |
 
-- 3/3 stages, one-shot, 0 malformed tool calls. The site is live on :4003; play-test pending.
+- 3/3 stages, one-shot, 0 malformed tool calls. The site is live on :4003. User play-test passed: "works perfectly", arguably better quality than the Q16 site.
 - No full re-prefill this time: the largest single prefill in stage 3 was 114-485 t/s on small uncached tails. The Q16 140 s stage-3 miss didn't recur. Q20 has no MTP draft state to save; whether that is why, or `-sps` routing luck, is unconfirmed.
 - **The wisp fork with the Q19 flags is now the best Qwen4 serve command.**
 
