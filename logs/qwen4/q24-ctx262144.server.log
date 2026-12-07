@@ -1,0 +1,91 @@
+0.00.363.265 I srv  llama_server: initializing ...
+0.00.363.281 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.365.938 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.368.088 I srv    load_model: loading model '/root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf'
+0.00.857.330 W model has unused tensor blk.40.hc_attn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.857.346 W model has unused tensor blk.40.hc_attn_up.weight (size = 2228224 bytes) -- ignoring
+0.00.857.382 W model has unused tensor blk.40.hc_attn_down_inject.weight (size = 2263040 bytes) -- ignoring
+0.00.857.484 W model has unused tensor blk.40.hc_ffn_norm.weight (size = 32768 bytes) -- ignoring
+0.00.857.493 W model has unused tensor blk.40.hc_ffn_up.weight (size = 2228224 bytes) -- ignoring
+0.00.857.527 W model has unused tensor blk.40.hc_ffn_down_inject.weight (size = 2263040 bytes) -- ignoring
+0.00.857.670 W model has unused tensor blk.40.attn_q.weight (size = 17825792 bytes) -- ignoring
+0.00.857.713 W model has unused tensor blk.40.attn_k.weight (size = 1114112 bytes) -- ignoring
+0.00.857.748 W model has unused tensor blk.40.attn_v.weight (size = 1114112 bytes) -- ignoring
+0.00.857.796 W model has unused tensor blk.40.attn_output.weight (size = 8912896 bytes) -- ignoring
+0.00.857.831 W model has unused tensor blk.40.attn_q_norm.weight (size = 1024 bytes) -- ignoring
+0.00.857.839 W model has unused tensor blk.40.attn_k_norm.weight (size = 1024 bytes) -- ignoring
+0.00.857.846 W model has unused tensor blk.40.indexer.q_proj.weight (size = 2097152 bytes) -- ignoring
+0.00.857.882 W model has unused tensor blk.40.indexer.k_proj.weight (size = 524288 bytes) -- ignoring
+0.00.857.920 W model has unused tensor blk.40.indexer.q_norm.weight (size = 512 bytes) -- ignoring
+0.00.857.928 W model has unused tensor blk.40.indexer.k_norm.weight (size = 512 bytes) -- ignoring
+0.00.857.934 W model has unused tensor blk.40.ffn_gate_inp.weight (size = 2097152 bytes) -- ignoring
+0.00.857.968 W model has unused tensor blk.40.ffn_down_exps.weight (size = 285212672 bytes) -- ignoring
+0.00.858.038 W model has unused tensor blk.40.ffn_gate_exps.weight (size = 285212672 bytes) -- ignoring
+0.00.858.075 W model has unused tensor blk.40.ffn_up_exps.weight (size = 285212672 bytes) -- ignoring
+0.00.858.110 W model has unused tensor blk.40.ffn_gate_inp_shexp.weight (size = 8192 bytes) -- ignoring
+0.00.858.147 W model has unused tensor blk.40.ffn_gate_shexp.weight (size = 1114112 bytes) -- ignoring
+0.00.858.184 W model has unused tensor blk.40.ffn_up_shexp.weight (size = 1114112 bytes) -- ignoring
+0.00.858.219 W model has unused tensor blk.40.ffn_down_shexp.weight (size = 1114112 bytes) -- ignoring
+0.00.858.257 W model has unused tensor blk.40.nextn.eh_proj.weight (size = 8912896 bytes) -- ignoring
+0.00.858.295 W model has unused tensor blk.40.nextn.enorm.weight (size = 8192 bytes) -- ignoring
+0.00.858.303 W model has unused tensor blk.40.nextn.hnorm.weight (size = 32768 bytes) -- ignoring
+0.00.858.310 W model has unused tensor blk.40.nextn.hc_head_norm.weight (size = 32768 bytes) -- ignoring
+0.00.858.317 W model has unused tensor blk.40.nextn.hc_head_down.weight (size = 2228224 bytes) -- ignoring
+0.00.858.354 W model has unused tensor blk.40.nextn.hc_head_up.weight (size = 2228224 bytes) -- ignoring
+Meta(CUDA0,CUDA1): threaded dispatch: one host thread per device (GGML_META_THREADS=0 to disable), AllReduce: in-kernel P2P handshake + fused RMS norm (GGML_META_AR=0 / GGML_META_AR_NORM=0 to disable)
+/root/wisp-llama.cpp-p100/ggml/src/ggml-backend-meta.cpp:1995: GGML_ASSERT(bufs.back() != nullptr) failed
+5.56.283.891 E ggml_backend_cuda_buffer_type_alloc_buffer: allocating 1466.12 MiB on device 0: cudaMalloc failed: out of memory
+[New LWP 269304]
+[New LWP 269303]
+[New LWP 269302]
+[New LWP 269299]
+[New LWP 269298]
+[New LWP 266730]
+[New LWP 266729]
+[New LWP 266728]
+[New LWP 266727]
+[New LWP 266726]
+[New LWP 266725]
+[New LWP 266724]
+[New LWP 266723]
+[New LWP 266722]
+[New LWP 266721]
+[New LWP 266720]
+[New LWP 266719]
+[New LWP 266718]
+[New LWP 266717]
+[New LWP 266716]
+[New LWP 266715]
+[New LWP 266714]
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007057b3d10913 in __GI___wait4 (pid=269305, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x00007057b3d10913 in __GI___wait4 (pid=269305, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x00007057b4ac9563 in ggml_print_backtrace () from /root/wisp-llama.cpp-p100/build-p100/bin/libggml-base.so.1
+#2  0x00007057b4ac970b in ggml_abort () from /root/wisp-llama.cpp-p100/build-p100/bin/libggml-base.so.1
+#3  0x00007057b4af5a6f in ggml_backend_meta_buffer_type_alloc_buffer(ggml_backend_buffer_type*, unsigned long) () from /root/wisp-llama.cpp-p100/build-p100/bin/libggml-base.so.1
+#4  0x00007057b4ae1429 in ggml_gallocr_reserve_n_impl () from /root/wisp-llama.cpp-p100/build-p100/bin/libggml-base.so.1
+#5  0x00007057b4aed1d4 in ggml_backend_sched_reserve () from /root/wisp-llama.cpp-p100/build-p100/bin/libggml-base.so.1
+#6  0x00007057b2ebabcd in llama_context::graph_reserve(unsigned int, unsigned int, unsigned int, llama_memory_context_i const*, bool, unsigned long*) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama.so.1
+#7  0x00007057b2ebcd06 in llama_context::sched_reserve() () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama.so.1
+#8  0x00007057b2ebeb0c in llama_context::llama_context(llama_model const&, llama_context_params) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama.so.1
+#9  0x00007057b2ec0060 in llama_init_from_model () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama.so.1
+#10 0x00007057b38b849d in common_init_result::common_init_result(common_params&, bool) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama-common.so.1
+#11 0x00007057b38b956c in common_init_from_params(common_params&, bool) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama-common.so.1
+#12 0x00007057b45f54d0 in server_context_impl::load_model(common_params&) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama-server-impl.so
+#13 0x00007057b450a34b in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama-server-impl.so
+#14 0x00007057b450b910 in llama_server(int, char**) () from /root/wisp-llama.cpp-p100/build-p100/bin/libllama-server-impl.so
+#15 0x00007057b3c2a1ca in __libc_start_call_main (main=main@entry=0x5a10f7bc52d0 <main>, argc=argc@entry=37, argv=argv@entry=0x7ffc2797fb88) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#16 0x00007057b3c2a28b in __libc_start_main_impl (main=0x5a10f7bc52d0 <main>, argc=37, argv=0x7ffc2797fb88, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7ffc2797fb78) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#17 0x00005a10f7bc5305 in _start ()
+[Inferior 1 (process 266668) detached]
