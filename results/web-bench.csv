@@ -2,3 +2,4 @@ label,engine,model,site_port,total_s,requests,prompt_tokens,generated_tokens,pre
 p5-fork-opencode,fork,Qwen3.8-27B-UD-Q4_K_M.gguf,4001,2136.0,27,11054,69496,98.65,27.05,374.26,41.78,31.53,51.92
 p5-qwen4-junk,junk,Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf,4002,2055.0,38,82382,65748,181.69,68.33,609.92,47.48,14.93,65.47
 p5-qwen4-wisp,wisp,Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf,4003,1311.0,24,10587,58112,331.28,108.44,1064.06,61.65,23.3,70.16
+p5-qwen4-atomic,wisp,Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf,4004,799.0,25,9858,24148,278.03,64.47,1033.49,61.96,17.15,69.4
