@@ -10,7 +10,7 @@ DEPTHS=${DEPTHS:-$((C-6000))}
 
 ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > $L-temps.log 2>/dev/null & MON=$!
 GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off -sm tensor -ngl 999 -fa on \
-    -ub 1024 -b 2048 --jinja -c $C -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 \
+    -ub 1024 -b 2048 --jinja -c $C -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 ${EXTRA:-} \
     --host 127.0.0.1 --port 8090 -np 2 > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
     a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
