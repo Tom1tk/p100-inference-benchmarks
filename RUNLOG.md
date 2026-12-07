@@ -1744,3 +1744,11 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - 3/3 stages, one-shot, 0 malformed tool calls.
 - Cache hit rate 98.4%, decode 61.7 t/s on average, peak 56 °C. No full re-prefill.
 - This was the first run on the opencode background service. User play-test passed (arguably better than Q16).
+
+## 2026-12-07 — Q21-Q23: AtomicChat Qwen4-35B-A3B-Uncensored AD-Q4_K_M
+
+- The user raised the RAM ceiling to 18 GB (the watchdog is at 17.5 GB). The download was capped at 100 MB/s with curl and its sha256 was verified.
+- Q21 KLD against our UD-Q4_K_XL: 0.071 mean, 92.9% same top token.
+- Q22 depth: 16k 1,086 / 67.5; 96k 1,040 / 55.3. Level with Q19.
+- Q23 web bench: 799 s, 3/3. Stages took 97 / 223 / 97 s and generated 24k tokens (Q20: 58k). Play-test pending.
+- The pinned engram showed as shmem, not anon, so the watchdogs were blind to it. Total was 16.7 GB, under the ceiling. All watchdogs now count anon + shmem.

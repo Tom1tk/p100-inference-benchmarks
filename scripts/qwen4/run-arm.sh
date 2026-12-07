@@ -10,7 +10,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN "$@" --host 127.0.0.1 --port 8090 -np 1 --jinj
 SRV=$!
 # anon RAM watchdog: user limit 14 GB for model loads; kill at 13.5 GB to leave headroom
 ( while kill -0 $SRV 2>/dev/null; do
-    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
     [ "$a" -gt 13500000000 ] && { echo "$LABEL: RAM WATCHDOG anon=$((a/1000000)) MB, killing server" | tee -a "$OUT"; kill $SRV; }
     sleep 2; done ) &
 trap 'kill $SRV 2>/dev/null; wait $SRV 2>/dev/null' EXIT

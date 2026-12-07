@@ -7,7 +7,7 @@ BIN=/root/mainline-llama.cpp/build-cuda-p100/bin/llama-server
 CUDA_DEVICE_ORDER=PCI_BUS_ID nsys profile -t cuda -s none --cpuctxsw=none -f true -o prof/$LABEL \
   $BIN "$@" --host 127.0.0.1 --port 8090 -np 1 --jinja -lv 4 > logs/$LABEL.server.log 2>&1 &
 NS=$!
-( while kill -0 $NS 2>/dev/null; do a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+( while kill -0 $NS 2>/dev/null; do a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
   [ "$a" -gt 13500000000 ] && { echo "RAM WATCHDOG $((a/1000000)) MB"; pkill -x llama-server; }; sleep 2; done ) &
 until curl -sf localhost:8090/health >/dev/null; do kill -0 $NS 2>/dev/null || { echo DIED; tail -5 logs/$LABEL.server.log; exit 1; }; sleep 5; done
 curl -s localhost:8090/v1/chat/completions -H 'Content-Type: application/json' \

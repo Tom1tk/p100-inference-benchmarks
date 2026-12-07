@@ -18,7 +18,7 @@ CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd=CPU --load-mode
     -ub 1024 -b 2048 --spec-type draft-mtp --spec-draft-n-max 2 --jinja -c 102400 \
     -np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 --host 127.0.0.1 --port 8090 > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
-    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
     [ "$a" -gt 15500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
     sleep 1; done ) &
 trap 'kill $SRV $MON 2>/dev/null; wait $SRV 2>/dev/null' EXIT

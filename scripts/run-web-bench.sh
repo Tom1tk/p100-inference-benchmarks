@@ -30,7 +30,7 @@ STAGE_TIMEOUT="${STAGE_TIMEOUT:-3600}"
 LOAD_TIMEOUT="${LOAD_TIMEOUT:-900}" # model load is 4-8 min; 15 min covers disk contention
 
 ABORT_TEMP=80
-RAM_LIMIT="${RAM_LIMIT:-17500000000}"  # cgroup anon kill line: user ceiling 18 GB for model loads (2026-12-07)
+RAM_LIMIT="${RAM_LIMIT:-17500000000}"  # cgroup anon+shmem kill line (pinned engram shows as shmem, Q23): user ceiling 18 GB for model loads (2026-12-07)
 PREFLIGHT_TEMP=70
 
 # --- Arguments --------------------------------------------------------------
@@ -148,7 +148,7 @@ START=$(date +%s)
 CUDA_VISIBLE_DEVICES=0,1 "${SERVER_CMD[@]}" > "$SERVER_LOG" 2>&1 &
 SERVER_PID=$!
 ( while kill -0 $SERVER_PID 2>/dev/null; do   # anon RAM watchdog (agent + npm count too)
-    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
     [ "$a" -gt "$RAM_LIMIT" ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB, killing server" | tee -a "$SERVER_LOG"; kill $SERVER_PID; }
     sleep 2; done ) &
 

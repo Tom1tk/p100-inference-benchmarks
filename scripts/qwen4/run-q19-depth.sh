@@ -13,7 +13,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd
     -ub 1024 -b 2048 --jinja -c 102400 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 \
     --host 127.0.0.1 --port 8090 -np 2 > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
-    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
     [ "$a" -gt 15500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
     sleep 2; done ) &
 trap 'kill $SRV $MON 2>/dev/null; wait $SRV 2>/dev/null' EXIT
@@ -40,7 +40,7 @@ PY
     || { echo "$d: request failed (server killed?)"; break; }
   vram=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | paste -sd,)
   peak=$(tr '|' '\n' < $L-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)
-  anon=$(awk '/^anon /{printf "%.1f",$2/1e9}' /sys/fs/cgroup/memory.stat)
+  anon=$(awk '/^(anon|shmem) /{s+=$2} END{printf "%.1f",s/1e9}' /sys/fs/cgroup/memory.stat)
   python3 -c 'import json,sys;t=json.load(open(sys.argv[1]))["timings"];print("%s,%d,%.1f,%.2f,%s,%s,%s,%s,%s"%(sys.argv[2],t["prompt_n"],t["prompt_per_second"],t["predicted_per_second"],t.get("draft_n",""),t.get("draft_n_accepted",""),sys.argv[3],sys.argv[4],sys.argv[5]))' \
     $L-$d.resp.json $d "$vram" "$peak" "$anon" | tee -a $CSV || { echo "$d: bad response"; head -c 300 $L-$d.resp.json; break; }
 done

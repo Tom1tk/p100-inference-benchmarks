@@ -12,7 +12,7 @@ L=logs/qwen4/$LABEL; CSV=results/q17-wisp.csv
 ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > $L-temps.log 2>/dev/null & MON=$!
 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN "$@" --host 127.0.0.1 --port 8090 -np 1 --jinja > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
-    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
     [ "$a" -gt 15500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
     sleep 2; done ) &
 trap 'kill $SRV $MON 2>/dev/null; wait $SRV 2>/dev/null' EXIT

@@ -19,7 +19,7 @@ ppl() {  # label bin ub extra...
     GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID "$bin" -m "${MODEL:-$M}" -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off \
         -f prompts/h26-100k-prompt.txt -c 512 --chunks 8 -b 512 -ub "$ub" -ngl 999 -fa on "$@" > "$log" 2>&1 & local p=$!
     ( while kill -0 $p 2>/dev/null; do   # anon RAM watchdog, 18 GB user limit
-        a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+        a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
         [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a "$log"; kill $p; }
         sleep 2; done ) &
     wait $p; local rc=$?

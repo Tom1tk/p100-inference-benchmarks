@@ -299,6 +299,23 @@ Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHIT
 - No full re-prefill this time: the largest single prefill in stage 3 was 114-485 t/s on small uncached tails. The Q16 140 s stage-3 miss didn't recur. Q20 has no MTP draft state to save; whether that is why, or `-sps` routing luck, is unconfirmed.
 - **The wisp fork with the Q19 flags is now the best Qwen4 serve command.**
 
+### Q21-Q23: AtomicChat Qwen4-35B-A3B-Uncensored, AD-Q4_K_M (2026-12-07)
+
+The model is [AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF) AD-Q4_K_M (38.6 GB, sha256 verified), stored in `/root/qwen4/atomic/`.
+- It is the same base model with a refusal-removal edit applied at scale 1.8. AtomicChat report 0/20 refusals, against 19/20 for the base.
+- Its experts use the same Q4_K/Q5_K/Q6_K mix as our UD-Q4_K_XL. The engram is Q5_0, 14.1 GB (ours is IQ4_NL, 11.5 GB).
+- The user raised the RAM ceiling to 18 GB for it.
+- All three tests ran in series on the Q19/Q20 serve command (`scripts/qwen4/run-q21-q23-chain.sh`).
+
+- **Q21 KLD** against our UD-Q4_K_XL on mainline: mean **0.071**, p99 1.00, same top token 92.9%. That is about 7x the fork-only gap in Q18 (0.010), as expected from an edit meant to change outputs. AtomicChat report 0.105 against BF16. No gate applies.
+- **Q22 depth:** 16k prefill 1,086 / decode 67.5; 96k 1,040 / 55.3. This is level with Q19 (1,110 / 67.4 and 1,039 / 55.2). VRAM is 14.0 GB per card.
+- **Q23 web bench** (`p5-qwen4-atomic`, :4004): **799 s**, all 3 stages OK. The breakdown is 378 s load, then stages of 97 / 223 / 97 s. Cache hit rate was 97.8%, average decode 62.0 t/s, peak 57 °C, no full re-prefill.
+  - It generated 24,148 tokens over 25 requests, against 58,112 for Q20. That makes it much faster end to end, but it did less work. **Play-test pending.**
+- **RAM watchdog gap, found during Q23:** this run held the pinned engram as **shmem** (server RssShmem 14.7 GB), not anon. Both are RAM, not disk.
+  - The watchdogs counted anon only, so Q22's `anon_gb` column (1.0 / 1.6) is wrong.
+  - Observed total during Q23 was anon 1.7 + shmem 15.0 = **16.7 GB**, under the 18 GB ceiling.
+  - Fixed: every watchdog in `scripts/` now counts anon + shmem.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
