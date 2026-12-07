@@ -282,6 +282,23 @@ Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHIT
 - VRAM is 14.4 GB on each card, evenly split. Host anon RAM peaked at 14.8 GB at 96k, under the 15.5 GB watchdog but with little room to spare. Peak temperature was 65 °C.
 - **Candidate serve command:** the wisp fork with the Q19 flags. The next step is a Q16-style web bench on it, which needs the user's go-ahead.
 
+### Q20: real opencode session on the wisp fork (Phase 5 web bench), 2026-12-07
+
+`GGML_CUDA_P2P=1 CTX=102400 ./scripts/run-web-bench.sh wisp <gguf> tensor p5-qwen4-wisp 3 <Q19 flags>` (the script gained a `wisp` engine). This was the first run on the opencode background service, so it could be watched live. A mock diff showed the prompt is the same as Q16's.
+
+| | Q16 junk + MTP | **Q20 wisp** |
+|---|---|---|
+| End to end | 2055 s | **1311 s (-36%)** |
+| Stages 1 / 2 / 3 | 119 / 696 / 918 s | 125 / 501 / 359 s |
+| Cache hit rate | 94.0% | 98.4% |
+| Decode, average | 47.5 t/s | 61.7 t/s |
+| Requests / generated tokens | | 24 / 58,112 |
+| Peak temperature | 61 °C | 56 °C |
+
+- 3/3 stages, one-shot, 0 malformed tool calls. The site is live on :4003; play-test pending.
+- No full re-prefill this time: the largest single prefill in stage 3 was 114-485 t/s on small uncached tails. The Q16 140 s stage-3 miss didn't recur. Q20 has no MTP draft state to save; whether that is why, or `-sps` routing luck, is unconfirmed.
+- **The wisp fork with the Q19 flags is now the best Qwen4 serve command.**
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**

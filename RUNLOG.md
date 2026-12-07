@@ -1736,3 +1736,11 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - Against Q13 (the junk fork with MTP) at 96k: 437 / 33.4.
 - Resources: 14.4 GB VRAM per card, anon RAM 14.8 GB peak, 65 °C peak.
 - Web bench script: now runs on the opencode background service so runs can be watched live. The project config hides operator skills, giving prompt parity with the isolated runs (mock diff). Commits 1b38448 (reverted), d718ba3, 647e7c0.
+
+## 2026-12-07 — Q20: web bench on the wisp fork (Qwen4)
+
+- `p5-qwen4-wisp`, index 3 (:4003): Q19 serve command, `CTX=102400`, no MTP.
+- **1311 s** end to end, against 2055 s for Q16 (the junk fork with MTP). Breakdown: 323 s load, then stages of 125 / 501 / 359 s.
+- 3/3 stages, one-shot, 0 malformed tool calls.
+- Cache hit rate 98.4%, decode 61.7 t/s on average, peak 56 °C. No full re-prefill.
+- This was the first run on the opencode background service. Play-test is pending.
