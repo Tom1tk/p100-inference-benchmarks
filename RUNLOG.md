@@ -1717,3 +1717,10 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - Added a `junk` engine and a 15.5 GB anon RAM watchdog to `scripts/run-web-bench.sh`. Ran the Q15 serve command with `CTX=102400`, label `p5-qwen4-junk`, index 2 (:4002).
 - **ok, 2055 s end to end** (322 s load; stages 119 / 696 / 918 s), against 2136 s for the 27B. 3/3 stages, one-shot, no malformed tool calls. Peak 61 °C, cache hit rate 94.0%, MTP acceptance 68.8%.
 - One 68.5k full re-prefill (140 s) at the start of stage 3: the slot's similarity fell below `-sps 0.9` after a 19k-token turn, and its 2.16 GB state exceeded `--cache-ram 2048`. The cause of the divergence is unconfirmed. Details in QWEN4.md Q16.
+
+## 2026-12-07 — Q17: wispoffates p100-series v5.51 (Qwen4)
+
+- Built `/root/wisp-llama.cpp-p100` (tag `p100-series-v5.51`) with -j4. Arms used `GGML_CUDA_P2P=1 -sm tensor --fit off` plus our pinning flags, at `-c 16384`.
+- **Q17a, no MTP:** prefill 1,055 short and 1,122 at 16k; decode 72.7 short and **67.7 at 16k**. The junk fork with MTP managed 560 / 608 prefill and 70.5 / 53.5 decode.
+- **Q17b, MTP 2:** 957 / 990 prefill and 64.1 / 57.4 decode. MTP costs this fork 12-15%.
+- Peak 61 °C, anon RAM 12.9 GB. Next: KLD gate, depth sweep, web bench.

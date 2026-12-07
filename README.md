@@ -68,7 +68,7 @@ Every lever behind that line, and every number, is in
 | 5 agentic web build | Done 2026-10-17 on opencode v2 with the serve command: **2136 s end to end** (cold load included), 3/3 stages, one-shot, 98.8% prompt-cache hits ([RESULTS.md](RESULTS.md) Phase 5) |
 | 7 prefill / TTFT / 100k | Done: H13, H14, H24, H26, H19 (cache reuse confirmed at defaults), H46 (GEMM FA), H15 (power cap: 200 W chosen) |
 | Gemma 4 QAT experiment | **Opened 2026-10-25**: Gemma 4 12B and E4B QAT, decode and prefill on one card; G1/G2 queued ([GEMMA4.md](GEMMA4.md)) |
-| Qwen4-35B-A3B experiment | **Opened 2026-12-04**: Q1-Q16 done, **70.5 t/s decode / 560 t/s prefill at 16k** on the junkgpulab P100 fork with MTP (stock mainline 43.2 / 459); fork KLD gate passed (0.010-0.012); **100k: 33.4 t/s decode / 437 t/s prefill** (27B: 20.0 / 207); prompt cache: `-np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048`, which survives back-to-back evictions within the 16 GB RAM ceiling (Q14b/Q15); **real opencode web bench: 2055 s, 3/3** (27B: 2136 s) (Q16) ([QWEN4.md](QWEN4.md)) |
+| Qwen4-35B-A3B experiment | **Opened 2026-12-04**: Q1-Q17 done, **70.5 t/s decode / 560 t/s prefill at 16k** on the junkgpulab P100 fork with MTP (stock mainline 43.2 / 459); fork KLD gate passed (0.010-0.012); **100k: 33.4 t/s decode / 437 t/s prefill** (27B: 20.0 / 207); prompt cache: `-np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048`, which survives back-to-back evictions within the 16 GB RAM ceiling (Q14b/Q15); **real opencode web bench: 2055 s, 3/3** (27B: 2136 s) (Q16); **wispoffates v5.51 fork (Q17): prefill 1,122, decode 67.7 at 16k, no MTP, KLD pending** ([QWEN4.md](QWEN4.md)) |
 | 8 quality gate | Tier 1 (H30 KLD) and tier 2 (H32 100k haystack) passed ([QUALITY-PLAN.md](QUALITY-PLAN.md)) |
 
 ## Documents

@@ -234,6 +234,27 @@ Run with `CTX=102400 ./scripts/run-web-bench.sh junk <gguf> layer p5-qwen4-junk 
   RAM cache, so it was dropped. The reason the prefix diverged isn't confirmed; the likeliest cause is opencode rewriting the history of the long turn,
   for example by dropping its reasoning. The only other miss was the 6.8k first request (11 s).
 
+### Q17: wispoffates p100-series v5.51, 2026-12-07
+
+The fork from the 2026-12-07 research notes: [wispoffates/llama.cpp](https://github.com/wispoffates/llama.cpp), tag `p100-series-v5.51` (`cce344b`, upstream `59b716523`).
+Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60` with CUDA 12.0 and -j4.
+
+- Flags: `GGML_CUDA_P2P=1`, then `-ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off -ngl 999 -c 16384 -fa on -ub 1024 -b 2048 -sm tensor`.
+- Each load ran 4 short reps (the first is a warm-up) plus 2 requests on a 16k-token prompt. Driver: `scripts/qwen4/run-q17-arm.sh`. Data: `results/q17-wisp.csv`.
+- The server log confirms the fork's engine is active: one host thread per device, plus an in-kernel P2P AllReduce with a fused RMS norm.
+- Controls are banked results, not rerun: Q11b (short) and Q13 (16k prompt). Q13 ran at `-c 102400`.
+
+| | Short prefill | Short decode | 16k prefill | 16k decode | VRAM/card |
+|---|---|---|---|---|---|
+| Junk fork + MTP 2, `-sm layer` (Q11b / Q13) | 560 | 70.5 | 608 | 53.5 | 11.9 / 13.6 GB |
+| **Q17a wisp, `-sm tensor`, no MTP** | **1,055** | **72.7** | **1,122** | **67.7** | 12.8 GB |
+| Q17b wisp, `-sm tensor`, MTP 2 | 957 | 64.1 | 990 | 57.4 | 13.4 GB |
+
+- **Q17a wins on every measure.** Prefill is +88% short and +85% at 16k. Decode is +3% short and **+27% at 16k**.
+- **MTP costs this fork 12-15%** (acceptance 0.62-0.71), as its docs warned.
+- Peak temperature was 61 °C and anon RAM 12.9 GB.
+- **Not adopted yet.** It still needs a KLD gate against mainline, a depth sweep to 96k, and a rerun of the opencode web bench.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
