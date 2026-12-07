@@ -185,6 +185,7 @@ if [[ -z "${OUTCOME:-}" ]]; then
     cat > "${OC_ROOT}/opencode.json" <<EOF
 {
   "share": "disabled",
+  "permission": { "skill": { "*": "deny", "opencode": "allow", "report": "allow" } },
   "providers": {
     "webbench": {
       "name": "webbench",
@@ -196,6 +197,10 @@ if [[ -z "${OUTCOME:-}" ]]; then
   }
 }
 EOF
+    # Hide /root/.claude/skills (built-ins only, as in the old isolated HOME; request diffed vs mock 2026-12-07).
+    # The service caches project config per directory: a rewritten or recreated config reads as
+    # "Model unavailable" until it restarts. Attach your TUI after this point.
+    "$OPENCODE" service restart > /dev/null
 
     OUTCOME="ok"
     for STAGE in 1 2 3; do

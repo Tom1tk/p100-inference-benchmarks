@@ -186,7 +186,7 @@ Update this table when a run claims an index. Never reuse one.
   password) for `systemctl`.
 - Since 2026-12-07 the stages run on the operator's opencode background service, without `--standalone` or an isolated HOME,
   so a run shows up live in any opencode TUI opened in `/srv/webbench-oc/<label>/site`. The `webbench` provider is a project
-  config at `/srv/webbench-oc/<label>/opencode.json`, and `~/.config/opencode` is not edited. Runs before this date used an
+  config at `/srv/webbench-oc/<label>/opencode.json`, and `~/.config/opencode` is not edited. The project config denies all skills except the built-in `opencode` and `report`, and the script restarts the service before stage 1 (it caches project config). With that, the request matches the isolated setup apart from the session ID and path (mock diff, 2026-12-07). Runs before this date used an
   isolated HOME/XDG tree under `/srv/webbench-oc/<label>/home/`.
 
 ### Tunables
