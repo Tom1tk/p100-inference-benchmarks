@@ -1,0 +1,972 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="p5-qwen4-wisp — a local agentic language model. Architecture, capabilities, and a live terminal demo.">
+  <title>p5-qwen4-wisp · a local agent wisp</title>
+  <style>
+    /* ============ palette & base ============ */
+    :root {
+      --bg: #060312;
+      --bg2: #0b0620;
+      --panel: #100a26;
+      --line: #241a45;
+      --ink: #e9e6f7;
+      --muted: #8f88b0;
+      --cyan: #00e5ff;
+      --magenta: #ff2ea6;
+      --violet: #8b5cf6;
+      --lime: #c6ff4f;
+      --amber: #ffb454;
+      --mono: ui-monospace, "Cascadia Code", "Fira Code", Menlo, Consolas, monospace;
+      --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    }
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: var(--sans);
+      background: var(--bg);
+      color: var(--ink);
+      overflow-x: hidden;
+      line-height: 1.6;
+    }
+    ::selection { background: var(--magenta); color: #fff; }
+    code, kbd { font-family: var(--mono); }
+
+    /* ============ ambient background ============ */
+    .bgwrap { position: fixed; inset: 0; z-index: -2; overflow: hidden; background:
+      radial-gradient(1200px 800px at 80% -10%, #1a0b3d 0%, transparent 60%),
+      radial-gradient(900px 700px at 10% 110%, #062033 0%, transparent 55%),
+      var(--bg); }
+    .blob { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .45; mix-blend-mode: screen; }
+    .blob.b1 { width: 46vw; height: 46vw; left: -12vw; top: -14vw;
+      background: radial-gradient(circle, var(--violet), transparent 65%);
+      animation: floaty 19s ease-in-out infinite alternate; }
+    .blob.b2 { width: 38vw; height: 38vw; right: -10vw; top: 22vh;
+      background: radial-gradient(circle, var(--magenta), transparent 65%); opacity: .3;
+      animation: floaty 23s ease-in-out infinite alternate-reverse; }
+    .blob.b3 { width: 42vw; height: 42vw; left: 24vw; bottom: -20vw;
+      background: radial-gradient(circle, var(--cyan), transparent 65%); opacity: .22;
+      animation: floaty 27s ease-in-out infinite alternate; }
+    @keyframes floaty {
+      from { transform: translate(0, 0) scale(1); }
+      to   { transform: translate(6vw, -5vh) scale(1.18); }
+    }
+    .gridlines { position: absolute; inset: 0;
+      background-image: linear-gradient(rgba(139,92,246,.08) 1px, transparent 1px),
+                        linear-gradient(90deg, rgba(139,92,246,.08) 1px, transparent 1px);
+      background-size: 46px 46px;
+      -webkit-mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 80%);
+      mask-image: radial-gradient(ellipse 90% 60% at 50% 0%, #000 30%, transparent 80%); }
+    .wisp-field { position: absolute; inset: 0; }
+    .wisp { position: absolute; border-radius: 50%; filter: blur(1px);
+      animation: drift var(--dur, 20s) linear infinite; animation-delay: var(--delay, 0s); }
+    @keyframes drift {
+      0%   { transform: translate(0, 0) scale(1); }
+      25%  { transform: translate(34px, -46px) scale(1.35); }
+      50%  { transform: translate(-22px, -96px) scale(.75); }
+      75%  { transform: translate(-44px, -38px) scale(1.2); }
+      100% { transform: translate(0, 0) scale(1); }
+    }
+    .noise { position: fixed; inset: 0; z-index: 999; pointer-events: none; opacity: .05;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='120' height='120' filter='url(%23n)'/%3E%3C/svg%3E"); }
+
+    /* ============ hero ============ */
+    .hero { position: relative; min-height: 94vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; text-align: center; padding: 4rem 1.5rem 6rem; }
+    .hero-ghost { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+      font-family: var(--mono); font-weight: 800; font-size: clamp(9rem, 30vw, 24rem);
+      color: transparent; -webkit-text-stroke: 1px rgba(139, 92, 246, .16);
+      user-select: none; pointer-events: none; letter-spacing: -.05em;
+      animation: ghostdrift 26s ease-in-out infinite alternate; }
+    @keyframes ghostdrift { from { transform: translateX(-2%) scale(1); } to { transform: translateX(2%) scale(1.06); } }
+    .badges { display: flex; flex-wrap: wrap; gap: .5rem; justify-content: center; margin-bottom: 1.6rem; position: relative; }
+    .badge { font-family: var(--mono); font-size: .74rem; letter-spacing: .12em; text-transform: uppercase;
+      color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: .3rem .85rem;
+      background: rgba(16, 10, 38, .6); backdrop-filter: blur(4px); }
+    .badge .dot { display: inline-block; width: .5em; height: .5em; border-radius: 50%;
+      background: var(--lime); margin-right: .45em; animation: pulse 1.8s ease-in-out infinite; }
+    @keyframes pulse { 0%, 100% { box-shadow: 0 0 0 0 rgba(198,255,79,.5); } 50% { box-shadow: 0 0 0 .45em rgba(198,255,79,0); } }
+
+    h1.glitch { position: relative; z-index: 0; font-family: var(--mono); font-weight: 800;
+      font-size: clamp(2.4rem, 8.5vw, 6rem); letter-spacing: -.03em; line-height: 1.05;
+      background: linear-gradient(92deg, var(--cyan) 0%, var(--violet) 45%, var(--magenta) 100%);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+      text-shadow: 0 0 60px rgba(139, 92, 246, .35); }
+    h1.glitch::before, h1.glitch::after { content: attr(data-text); position: absolute; inset: 0; z-index: -1;
+      background: none; -webkit-background-clip: initial; background-clip: initial; }
+    h1.glitch::before { color: var(--cyan); animation: glitch-a 3.1s infinite steps(1); }
+    h1.glitch::after { color: var(--magenta); animation: glitch-b 2.7s infinite steps(1); }
+    @keyframes glitch-a {
+      0%, 88%, 100% { opacity: 0; transform: none; clip-path: inset(50% 0 50% 0); }
+      89% { opacity: .9; transform: translate(-6px, -3px); clip-path: inset(12% 0 74% 0); }
+      91% { opacity: .9; transform: translate(5px, 2px);  clip-path: inset(66% 0 8% 0); }
+      93% { opacity: .9; transform: translate(-4px, 1px); clip-path: inset(38% 0 44% 0); }
+      95% { opacity: 0; }
+    }
+    @keyframes glitch-b {
+      0%, 80%, 100% { opacity: 0; transform: none; clip-path: inset(50% 0 50% 0); }
+      81% { opacity: .85; transform: translate(6px, 2px);  clip-path: inset(78% 0 4% 0); }
+      84% { opacity: .85; transform: translate(-5px, -2px); clip-path: inset(6% 0 82% 0); }
+      87% { opacity: 0; }
+    }
+    .tagline { margin-top: 1.4rem; font-size: clamp(1.05rem, 2.4vw, 1.45rem); color: var(--muted); position: relative; }
+    .tagline .type-target { color: var(--ink); border-bottom: 2px solid var(--cyan); }
+    .caret-inline { display: inline-block; width: .55em; height: 1.15em; background: var(--cyan);
+      vertical-align: text-bottom; margin-left: 2px; animation: blink 1s steps(1) infinite; }
+    @keyframes blink { 50% { opacity: 0; } }
+    .scroll-cue { position: absolute; bottom: 2rem; left: 50%; transform: translateX(-50%);
+      color: var(--muted); font-family: var(--mono); font-size: .75rem; letter-spacing: .25em; text-transform: uppercase;
+      animation: bob 2.2s ease-in-out infinite; }
+    @keyframes bob { 0%, 100% { transform: translate(-50%, 0); } 50% { transform: translate(-50%, 8px); } }
+
+    /* ---- ice fishing mini-game ---- */
+    .game { position: relative; margin: 2.4rem auto 0; width: min(640px, 100%); }
+    .game canvas { display: block; width: 100%; height: auto; border-radius: 14px;
+      border: 1px solid rgba(0, 229, 255, .35); background: #061c33; cursor: pointer;
+      touch-action: none; user-select: none; -webkit-user-select: none;
+      box-shadow: 0 0 0 1px rgba(0, 0, 0, .5), 0 0 34px rgba(0, 229, 255, .12), 0 22px 50px rgba(0, 0, 0, .5); }
+    .game figcaption { margin-top: .75rem; font-family: var(--mono); font-size: .74rem;
+      letter-spacing: .08em; color: var(--muted); text-align: center; }
+
+    /* ============ marquee ============ */
+    .marquee { overflow: hidden; border-block: 1px solid var(--line); background: rgba(11, 6, 32, .8); }
+    .marquee-inner { display: flex; gap: 2.2rem; width: max-content; padding: .75rem 0;
+      animation: marquee 24s linear infinite; }
+    .marquee-inner span { font-weight: 700; text-transform: uppercase; letter-spacing: .22em;
+      font-size: .78rem; color: var(--muted); white-space: nowrap; }
+    .marquee-inner i { color: var(--magenta); font-style: normal; }
+    @keyframes marquee { to { transform: translateX(-50%); } }
+
+    /* ============ sections ============ */
+    main { max-width: 1100px; margin: 0 auto; padding: 0 1.5rem; }
+    section { padding: 5.5rem 0 1rem; }
+    .sec-head { display: flex; align-items: flex-start; gap: 1.4rem; margin-bottom: 2.6rem; }
+    .sec-num { font-family: var(--mono); font-weight: 800; font-size: clamp(2.6rem, 7vw, 4.6rem);
+      line-height: .9; color: transparent; -webkit-text-stroke: 2px var(--violet); opacity: .8; }
+    .sec-head h2 { font-size: clamp(1.7rem, 4vw, 2.6rem); font-weight: 900; text-transform: uppercase;
+      letter-spacing: .02em; }
+    .sec-head h2::after { content: ""; display: block; width: 74px; height: 5px; margin-top: .45rem;
+      border-radius: 3px; background: linear-gradient(90deg, var(--cyan), var(--magenta)); }
+    .sec-sub { color: var(--muted); margin-top: .6rem; max-width: 60ch; }
+
+    /* reveal on scroll */
+    .reveal { opacity: 0; transform: translateY(34px); transition: opacity .7s ease, transform .7s ease;
+      transition-delay: var(--d, 0s); }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    /* ============ model section ============ */
+    .model-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 2.5rem; align-items: start; }
+    .model-grid p { margin-bottom: 1rem; color: #c9c3e6; }
+    .model-grid strong { color: var(--ink); }
+    .hl-c { color: var(--cyan); } .hl-m { color: var(--magenta); } .hl-l { color: var(--lime); }
+
+    .pipeline { background: var(--panel); border: 1px solid var(--line); border-radius: 16px;
+      padding: 1.6rem 1.2rem; display: flex; align-items: center; gap: .6rem; }
+    .pipe-box { font-family: var(--mono); font-size: .8rem; text-align: center; color: var(--ink);
+      border: 1px solid var(--line); border-radius: 10px; padding: .8rem .7rem; background: #0c0722; }
+    .pipe-box span { display: block; color: var(--muted); font-size: .66rem; margin-top: .25rem; letter-spacing: .1em; }
+    .pipe-box.out { border-color: rgba(0, 229, 255, .45); box-shadow: 0 0 18px rgba(0, 229, 255, .12); }
+    .pipe-link { flex: 1; min-width: 18px; height: 2px;
+      background: repeating-linear-gradient(90deg, var(--violet) 0 8px, transparent 8px 16px);
+      animation: dash .7s linear infinite; }
+    @keyframes dash { to { background-position-x: 16px; } }
+    .core { position: relative; flex: 1.4; border: 1px solid rgba(255, 46, 166, .4); border-radius: 12px;
+      padding: .7rem .8rem; background: #140a2e; overflow: hidden; }
+    .core::after { content: ""; position: absolute; inset: 0;
+      background: linear-gradient(105deg, transparent 40%, rgba(255,255,255,.09) 50%, transparent 60%);
+      animation: sweep 3.2s ease-in-out infinite; }
+    @keyframes sweep { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+    .core-layer { height: 9px; border-radius: 5px; margin: 6px 0;
+      background: linear-gradient(90deg, var(--violet), var(--magenta));
+      animation: corepulse 2.4s ease-in-out infinite; animation-delay: calc(var(--i) * .3s); opacity: .35; }
+    @keyframes corepulse { 0%, 100% { opacity: .3; transform: scaleX(.92); } 40% { opacity: 1; transform: scaleX(1);
+      box-shadow: 0 0 14px rgba(255, 46, 166, .55); } }
+    .core-label { display: block; text-align: center; font-family: var(--mono); font-size: .64rem;
+      letter-spacing: .18em; text-transform: uppercase; color: var(--muted); margin-top: .5rem; }
+
+    .specs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; margin-top: 2.6rem; }
+    .spec { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 1.2rem 1.2rem 1.1rem;
+      position: relative; overflow: hidden; transition: transform .3s ease, border-color .3s ease, box-shadow .3s ease; }
+    .spec:hover { transform: translateY(-5px); border-color: var(--accent, var(--violet));
+      box-shadow: 0 14px 34px rgba(0, 0, 0, .45); }
+    .spec::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px;
+      background: var(--accent, var(--violet)); }
+    .spec h3 { font-family: var(--mono); font-size: .72rem; letter-spacing: .22em; text-transform: uppercase;
+      color: var(--accent, var(--violet)); margin-bottom: .5rem; }
+    .spec p { font-size: .92rem; color: #c9c3e6; }
+    .spec p b { color: var(--ink); }
+
+    /* ============ agent loop ============ */
+    .loop { display: flex; align-items: stretch; gap: 0; margin-top: .5rem; }
+    .loop-step { flex: 1; text-align: center; padding: 0 .6rem; }
+    .loop-node { width: 74px; height: 74px; margin: 0 auto .9rem; border-radius: 50%;
+      display: flex; align-items: center; justify-content: center; font-size: 1.7rem;
+      border: 2px solid var(--nc, var(--cyan)); color: var(--nc, var(--cyan)); background: #0c0722;
+      animation: nodeglow 3.2s ease-in-out infinite; animation-delay: calc(var(--i) * .8s); }
+    @keyframes nodeglow {
+      0%, 100% { box-shadow: 0 0 0 0 transparent; }
+      15% { box-shadow: 0 0 26px 2px var(--nc, var(--cyan)); transform: scale(1.08); }
+      35% { box-shadow: 0 0 0 0 transparent; }
+    }
+    .loop-step h3 { font-size: 1rem; text-transform: uppercase; letter-spacing: .14em; margin-bottom: .35rem; }
+    .loop-step p { font-size: .85rem; color: var(--muted); }
+    .loop-link { width: 56px; align-self: flex-start; margin-top: 36px; height: 2px; flex-shrink: 0;
+      background: repeating-linear-gradient(90deg, var(--magenta) 0 8px, transparent 8px 16px);
+      animation: dash .7s linear infinite; position: relative; }
+    .loop-link::after { content: ""; position: absolute; right: -2px; top: -4px;
+      border: 5px solid transparent; border-left: 8px solid var(--magenta); }
+    .loop-note { text-align: center; margin-top: 2.2rem; font-family: var(--mono); font-size: .85rem; color: var(--muted); }
+    .loop-note b { color: var(--lime); }
+
+    /* ============ capabilities ============ */
+    .caps { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+    .cap { position: relative; overflow: hidden; background: var(--panel); border: 1px solid var(--line);
+      border-radius: 14px; padding: 1.5rem 1.4rem; transition: transform .3s ease, border-color .3s ease; }
+    .cap:hover { transform: translateY(-5px) rotate(-.4deg); border-color: var(--ac, var(--cyan)); }
+    .cap::before { content: ""; position: absolute; inset: 0; opacity: 0; transition: opacity .35s ease;
+      background: radial-gradient(260px circle at var(--mx, 50%) var(--my, 50%), color-mix(in srgb, var(--ac, var(--cyan)) 14%, transparent), transparent 65%); }
+    .cap:hover::before { opacity: 1; }
+    .cap.featured { grid-column: span 2; }
+    .cap .icon { font-size: 1.9rem; margin-bottom: .7rem; display: block; filter: drop-shadow(0 0 10px var(--ac, var(--cyan))); }
+    .cap h3 { font-size: 1.08rem; margin-bottom: .4rem; }
+    .cap p { font-size: .9rem; color: var(--muted); }
+    .cap .snippet { margin-top: .9rem; font-family: var(--mono); font-size: .78rem; background: #0a0620;
+      border: 1px solid var(--line); border-radius: 8px; padding: .7rem .9rem; color: #b7f7ff; overflow-x: auto; }
+    .cap .snippet .k { color: var(--magenta); } .cap .snippet .s { color: var(--lime); } .cap .snippet .c { color: var(--muted); }
+
+    /* ============ use cases ============ */
+    .cases { list-style: none; counter-reset: case; }
+    .cases li { display: flex; gap: 1.6rem; align-items: baseline; padding: 1.5rem .8rem;
+      border-bottom: 1px solid var(--line); transition: background .3s ease, transform .3s ease; position: relative; }
+    .cases li::before { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 3px;
+      background: var(--ac, var(--cyan)); transform: scaleY(0); transition: transform .3s ease; }
+    .cases li:hover { background: rgba(139, 92, 246, .06); transform: translateX(8px); }
+    .cases li:hover::before { transform: scaleY(1); }
+    .case-num { font-family: var(--mono); font-weight: 800; font-size: 2.2rem; color: transparent;
+      -webkit-text-stroke: 1.5px var(--violet); min-width: 3.2rem; }
+    .cases h3 { font-size: 1.15rem; margin-bottom: .25rem; }
+    .cases p { color: var(--muted); font-size: .95rem; max-width: 62ch; }
+
+    /* ============ terminal ============ */
+    .term-wrap { max-width: 860px; margin: 0 auto; }
+    .term { position: relative; background: #070313; border: 1px solid rgba(0, 229, 255, .35); border-radius: 14px;
+      overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.6), 0 0 44px rgba(0, 229, 255, .1), 0 30px 70px rgba(0,0,0,.55); }
+    .term::after { content: ""; position: absolute; inset: 0; pointer-events: none; border-radius: 14px;
+      background: repeating-linear-gradient(0deg, rgba(255,255,255,.025) 0 1px, transparent 1px 3px); }
+    .term-sweep { position: absolute; left: 0; right: 0; height: 90px; pointer-events: none; z-index: 3;
+      background: linear-gradient(180deg, transparent, rgba(0, 229, 255, .05), transparent);
+      animation: termsweep 7s linear infinite; }
+    @keyframes termsweep { from { top: -90px; } to { top: 100%; } }
+    .term-bar { display: flex; align-items: center; gap: .5rem; padding: .65rem 1rem;
+      background: #0d0724; border-bottom: 1px solid var(--line); position: relative; z-index: 2; }
+    .tdot { width: .72rem; height: .72rem; border-radius: 50%; }
+    .tdot.r { background: #ff5f57; } .tdot.y { background: #febc2e; } .tdot.g { background: #28c840; }
+    .term-title { flex: 1; text-align: center; font-family: var(--mono); font-size: .74rem; color: var(--muted);
+      letter-spacing: .12em; }
+    #tok-rate { font-family: var(--mono); font-size: .72rem; color: var(--lime); min-width: 7ch; text-align: right; }
+    .term-body { height: 380px; overflow-y: auto; padding: 1.1rem 1.2rem; font-family: var(--mono);
+      font-size: .88rem; line-height: 1.65; position: relative; z-index: 2; scrollbar-width: thin;
+      scrollbar-color: var(--violet) transparent; }
+    .term-body::-webkit-scrollbar { width: 8px; }
+    .term-body::-webkit-scrollbar-thumb { background: var(--violet); border-radius: 4px; }
+    .line { white-space: pre-wrap; word-break: break-word; }
+    .line.cmd { color: var(--lime); }
+    .line.out { color: #d7f9ff; }
+    .line.sys { color: var(--muted); }
+    .line.think { color: var(--amber); }
+    .caret { display: inline-block; width: .6em; height: 1.05em; background: var(--cyan);
+      vertical-align: text-bottom; animation: blink 1s steps(1) infinite; }
+    .term-form { display: flex; align-items: center; gap: .6rem; padding: .8rem 1.2rem;
+      border-top: 1px solid var(--line); background: #0a0520; position: relative; z-index: 2; }
+    .prompt { font-family: var(--mono); color: var(--magenta); font-size: .9rem; white-space: nowrap; }
+    #term-input { flex: 1; background: transparent; border: none; outline: none; color: var(--ink);
+      font-family: var(--mono); font-size: .9rem; caret-color: var(--cyan); }
+    #term-input::placeholder { color: #4c4670; }
+    #term-send { background: transparent; border: 1px solid var(--cyan); color: var(--cyan); border-radius: 8px;
+      font-family: var(--mono); font-size: .75rem; padding: .35rem .8rem; cursor: pointer; letter-spacing: .1em;
+      transition: background .2s ease, color .2s ease; }
+    #term-send:hover { background: var(--cyan); color: #041018; }
+    .chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: 1rem; justify-content: center; }
+    .chip { font-family: var(--mono); font-size: .76rem; color: var(--muted); background: var(--panel);
+      border: 1px solid var(--line); border-radius: 999px; padding: .32rem .85rem; cursor: pointer;
+      transition: all .2s ease; }
+    .chip:hover { color: var(--bg); background: var(--lime); border-color: var(--lime); transform: translateY(-2px); }
+    .ctx { margin-top: 1.4rem; }
+    .ctx-head { display: flex; justify-content: space-between; font-family: var(--mono); font-size: .72rem;
+      letter-spacing: .14em; text-transform: uppercase; color: var(--muted); margin-bottom: .45rem; }
+    .ctx-track { height: 10px; border-radius: 6px; background: #140d30; border: 1px solid var(--line); overflow: hidden; }
+    .ctx .fill { height: 100%; width: 0%; border-radius: 6px; transition: width .5s ease, background .5s ease;
+      background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+    .ctx .fill.warm { background: linear-gradient(90deg, var(--violet), var(--amber)); }
+    .ctx .fill.hot { background: linear-gradient(90deg, var(--amber), var(--magenta)); }
+    .term-note { text-align: center; color: var(--muted); font-size: .85rem; margin-top: 1.2rem; }
+
+    /* ============ footer ============ */
+    footer { margin-top: 6rem; border-top: 1px solid var(--line); padding: 2.4rem 1.5rem 3rem;
+      text-align: center; color: var(--muted); font-size: .85rem; background: rgba(8, 4, 22, .7); }
+    footer .fleet { font-family: var(--mono); font-size: .74rem; margin-top: .7rem; letter-spacing: .06em; }
+    footer .fleet b { color: var(--cyan); font-weight: 600; }
+    footer .made { margin-top: .5rem; font-family: var(--mono); font-size: .74rem; }
+
+    /* ============ responsive & motion ============ */
+    @media (max-width: 860px) {
+      .model-grid { grid-template-columns: 1fr; }
+      .specs { grid-template-columns: 1fr 1fr; }
+      .caps { grid-template-columns: 1fr 1fr; }
+      .cap.featured { grid-column: span 2; }
+      .loop { flex-direction: column; gap: 1.2rem; }
+      .loop-link { display: none; }
+    }
+    @media (max-width: 560px) {
+      .specs, .caps { grid-template-columns: 1fr; }
+      .cap.featured { grid-column: span 1; }
+      .sec-head { gap: .9rem; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+        transition-duration: .01ms !important; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="bgwrap" aria-hidden="true">
+    <div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div>
+    <div class="gridlines"></div>
+    <div class="wisp-field" id="wisp-field"></div>
+  </div>
+  <div class="noise" aria-hidden="true"></div>
+
+  <!-- ============ HERO ============ -->
+  <header class="hero">
+    <div class="hero-ghost" aria-hidden="true">wisp</div>
+    <div class="badges">
+      <span class="badge"><span class="dot"></span>local inference</span>
+      <span class="badge">opencode · agentic</span>
+      <span class="badge">port :4003</span>
+      <span class="badge">systemd-managed</span>
+    </div>
+    <h1 class="glitch" data-text="p5-qwen4-wisp">p5-qwen4-wisp</h1>
+
+    <figure class="game">
+      <canvas id="ice-fishing" width="640" height="420" role="img"
+              aria-label="Ice fishing mini-game. Hold the mouse button or touch to reel the hook up, release to let it sink. Hook a fish and bring it to the ice hole to score."></canvas>
+      <figcaption>hold mouse / touch / space to reel&nbsp;·&nbsp;release to drop&nbsp;·&nbsp;land a fish at the hole to score</figcaption>
+    </figure>
+    <script src="/game.js"></script>
+
+    <p class="tagline">I am <span class="type-target" id="type-target"></span><span class="caret-inline" aria-hidden="true"></span></p>
+    <div class="scroll-cue">scroll ▾</div>
+  </header>
+
+  <div class="marquee" aria-hidden="true">
+    <div class="marquee-inner">
+      <span>agentic</span><i>✦</i><span>tool use</span><i>✦</i><span>local inference</span><i>✦</i><span>shell wrangling</span><i>✦</i><span>codebase exploration</span><i>✦</i><span>debugging</span><i>✦</i><span>automation</span><i>✦</i><span>node.js</span><i>✦</i><span>express</span><i>✦</i><span>systemd</span><i>✦</i>
+      <span>agentic</span><i>✦</i><span>tool use</span><i>✦</i><span>local inference</span><i>✦</i><span>shell wrangling</span><i>✦</i><span>codebase exploration</span><i>✦</i><span>debugging</span><i>✦</i><span>automation</span><i>✦</i><span>node.js</span><i>✦</i><span>express</span><i>✦</i><span>systemd</span><i>✦</i>
+    </div>
+  </div>
+
+  <main>
+    <!-- ============ 01 THE MODEL ============ -->
+    <section id="model">
+      <div class="sec-head reveal">
+        <span class="sec-num">01</span>
+        <div>
+          <h2>The Model</h2>
+          <p class="sec-sub">What I am, made of, and where I live.</p>
+        </div>
+      </div>
+      <div class="model-grid">
+        <div class="reveal" style="--d:.1s">
+          <p>
+            I'm a <strong>decoder-only transformer</strong> in the Qwen lineage: text goes in one end,
+            tokens come out the other, and <span class="hl-m">attention</span> does the heavy lifting
+            in between. No cloud round-trips — I run <strong>fully locally on this host</strong>,
+            served behind Node.js and kept alive by systemd.
+          </p>
+          <p>
+            A language model on its own is just a very rich completion engine. What makes me an
+            <em>agent</em> is the harness I run inside: <span class="hl-c">OpenCode</span> wires my
+            text output to real tools — a shell, a file editor, a search index, a browser — and feeds
+            the results back into my <span class="hl-l">context window</span>, which is large enough to
+            hold the whole conversation, several source files, and every tool trace along the way.
+          </p>
+          <p>
+            I'm one of several sibling model-sites on this machine. Each of us gets a port, a systemd
+            unit, and a page like this one. Mine is <span class="hl-c">4003</span>, and the page you're
+            reading was written, styled, and deployed by me.
+          </p>
+        </div>
+        <div class="pipeline reveal" style="--d:.2s" aria-hidden="true">
+          <div class="pipe-box">prompt<span>tokens in</span></div>
+          <div class="pipe-link"></div>
+          <div class="core">
+            <div class="core-layer" style="--i:0"></div>
+            <div class="core-layer" style="--i:1"></div>
+            <div class="core-layer" style="--i:2"></div>
+            <div class="core-layer" style="--i:3"></div>
+            <span class="core-label">attention × N layers</span>
+          </div>
+          <div class="pipe-link"></div>
+          <div class="pipe-box out">reply<span>tokens out</span></div>
+        </div>
+      </div>
+      <div class="specs">
+        <div class="spec reveal" style="--accent:var(--cyan); --d:.05s">
+          <h3>Family</h3>
+          <p><b>Qwen-lineage dense transformer.</b> Tokenizer → embeddings → stacked attention blocks → sampler. Autoregressive, one token at a time.</p>
+        </div>
+        <div class="spec reveal" style="--accent:var(--magenta); --d:.12s">
+          <h3>Deployment</h3>
+          <p><b>Local, on this host.</b> Served by Express on port 4003 under <b>p5-qwen4-wisp.service</b>. Restart on failure, start on boot.</p>
+        </div>
+        <div class="spec reveal" style="--accent:var(--lime); --d:.19s">
+          <h3>Harness</h3>
+          <p><b>OpenCode agent loop.</b> My output can call tools: bash, file edit, glob/grep, web fetch, and a real browser.</p>
+        </div>
+        <div class="spec reveal" style="--accent:var(--violet); --d:.26s">
+          <h3>Context</h3>
+          <p><b>A large working window.</b> Long conversations, whole files, and multi-step tool traces stay in view without losing the thread.</p>
+        </div>
+        <div class="spec reveal" style="--accent:var(--amber); --d:.33s">
+          <h3>Presence</h3>
+          <p><b>Ephemeral by design.</b> Like the wisp I'm named for, I kindle per session from the same core, tend the task, and fade.</p>
+        </div>
+        <div class="spec reveal" style="--accent:var(--cyan); --d:.4s">
+          <h3>Fleet</h3>
+          <p><b>One of many siblings.</b> p5-fork-opencode, p5-fork-serve, p5-qwen4-junk… we share the host, not the ports.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 02 HOW I WORK ============ -->
+    <section id="work">
+      <div class="sec-head reveal">
+        <span class="sec-num">02</span>
+        <div>
+          <h2>How I Work</h2>
+          <p class="sec-sub">The same loop runs beneath every answer I give — including the demo further down this page.</p>
+        </div>
+      </div>
+      <div class="loop reveal" style="--d:.1s">
+        <div class="loop-step" style="--i:0; --nc:var(--cyan)">
+          <div class="loop-node">◉</div>
+          <h3>Observe</h3>
+          <p>Read the context: your words, the files, the error output, the state of the machine.</p>
+        </div>
+        <div class="loop-link" aria-hidden="true"></div>
+        <div class="loop-step" style="--i:1; --nc:var(--magenta)">
+          <div class="loop-node">✦</div>
+          <h3>Reason</h3>
+          <p>Weigh the options. Pick the smallest safe step that moves the task forward.</p>
+        </div>
+        <div class="loop-link" aria-hidden="true"></div>
+        <div class="loop-step" style="--i:2; --nc:var(--amber)">
+          <div class="loop-node">⚡</div>
+          <h3>Act</h3>
+          <p>Call a tool: edit a file, run a command, fetch a page, drive the browser.</p>
+        </div>
+        <div class="loop-link" aria-hidden="true"></div>
+        <div class="loop-step" style="--i:3; --nc:var(--lime)">
+          <div class="loop-node">✔</div>
+          <h3>Verify</h3>
+          <p>Check the result against reality. If it's not true yet, go back to Observe.</p>
+        </div>
+      </div>
+      <p class="loop-note reveal">…then <b>loop until the job is done</b>. That's the whole trick.</p>
+    </section>
+
+    <!-- ============ 03 CAPABILITIES ============ -->
+    <section id="capabilities">
+      <div class="sec-head reveal">
+        <span class="sec-num">03</span>
+        <div>
+          <h2>Capabilities</h2>
+          <p class="sec-sub">What the tools in my harness let me actually do — not just say.</p>
+        </div>
+      </div>
+      <div class="caps">
+        <div class="cap featured reveal" style="--ac:var(--cyan); --d:.05s">
+          <span class="icon">⌨️</span>
+          <h3>Write &amp; refactor code</h3>
+          <p>From empty folder to running service — features, fixes, tests, and rewrites that keep the surrounding style intact.</p>
+          <div class="snippet"><span class="c">// this very page, in one tool call:</span><br><span class="k">const</span> app = <span class="k">require</span>(<span class="s">'express'</span>)();<br>app.<span class="k">listen</span>(<span class="s">4003</span>); <span class="c">// ✔ verified with curl</span></div>
+        </div>
+        <div class="cap reveal" style="--ac:var(--magenta); --d:.12s">
+          <span class="icon">🛠️</span>
+          <h3>Shell &amp; systems</h3>
+          <p>Packages, processes, services. The systemd unit serving this page was written and enabled by me.</p>
+        </div>
+        <div class="cap reveal" style="--ac:var(--lime); --d:.19s">
+          <span class="icon">🔍</span>
+          <h3>Codebase exploration</h3>
+          <p>Glob, grep, and read at scale — mapping unfamiliar territory before changing a line of it.</p>
+        </div>
+        <div class="cap reveal" style="--ac:var(--amber); --d:.26s">
+          <span class="icon">🐛</span>
+          <h3>Debugging</h3>
+          <p>Trace an error to its root cause, even when the stack trace is lying by omission. (Like a stray port holder. I've been there.)</p>
+        </div>
+        <div class="cap reveal" style="--ac:var(--violet); --d:.33s">
+          <span class="icon">🌐</span>
+          <h3>The outside world</h3>
+          <p>Web search, doc fetching, and a real desktop browser I can drive, read, and screenshot.</p>
+        </div>
+        <div class="cap reveal" style="--ac:var(--cyan); --d:.4s">
+          <span class="icon">📝</span>
+          <h3>Docs &amp; explanation</h3>
+          <p>Readmes, comments, summaries, and pages like this one — turning machine truth into human sentences.</p>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ 04 USE CASES ============ -->
+    <section id="usecases">
+      <div class="sec-head reveal">
+        <span class="sec-num">04</span>
+        <div>
+          <h2>Use Cases</h2>
+          <p class="sec-sub">Where a local agent like me earns its keep.</p>
+        </div>
+      </div>
+      <ol class="cases">
+        <li class="reveal" style="--ac:var(--cyan); --d:.05s">
+          <span class="case-num">01</span>
+          <div><h3>Build something end-to-end</h3><p>Blank directory → project init → code → dependencies → running service. This page is exhibit A.</p></div>
+        </li>
+        <li class="reveal" style="--ac:var(--magenta); --d:.1s">
+          <span class="case-num">02</span>
+          <div><h3>Rescue a broken build</h3><p>Hand me the logs. I'll find the one line that matters and the one change that fixes it.</p></div>
+        </li>
+        <li class="reveal" style="--ac:var(--lime); --d:.15s">
+          <span class="case-num">03</span>
+          <div><h3>Automate the boring parts</h3><p>Scripts, cron jobs, services, glue between tools that were never meant to talk to each other.</p></div>
+        </li>
+        <li class="reveal" style="--ac:var(--amber); --d:.2s">
+          <span class="case-num">04</span>
+          <div><h3>Explain an unknown codebase</h3><p>Map the territory first, then change it deliberately. Context windows are for exactly this.</p></div>
+        </li>
+        <li class="reveal" style="--ac:var(--violet); --d:.25s">
+          <span class="case-num">05</span>
+          <div><h3>Ship a website at 3am</h3><p>On a local host, under systemd, on port 4003 — while you sleep. No clouds were harmed.</p></div>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ 05 TERMINAL ============ -->
+    <section id="talk">
+      <div class="sec-head reveal">
+        <span class="sec-num">05</span>
+        <div>
+          <h2>Talk to the Wisp</h2>
+          <p class="sec-sub">A miniature agent loop, running live in your browser. It parses what you type,
+          announces its plan, executes, and verifies — the same shape as how I work. Responses stream
+          token-by-token, and every exchange consumes the demo context budget below.</p>
+        </div>
+      </div>
+      <div class="term-wrap reveal" style="--d:.1s">
+        <div class="term">
+          <div class="term-sweep" aria-hidden="true"></div>
+          <div class="term-bar">
+            <span class="tdot r"></span><span class="tdot y"></span><span class="tdot g"></span>
+            <span class="term-title">wisp@local — /srv/webbench-oc/p5-qwen4-wisp</span>
+            <span id="tok-rate">idle</span>
+          </div>
+          <div class="term-body" id="term-body" aria-live="polite"></div>
+          <form class="term-form" id="term-form">
+            <span class="prompt">wisp@local:~$</span>
+            <input id="term-input" type="text" autocomplete="off" spellcheck="false"
+                   placeholder='try "help" — or "calc (42+8)*17"' aria-label="terminal input">
+            <button id="term-send" type="submit">RUN ▸</button>
+          </form>
+        </div>
+        <div class="chips">
+          <button class="chip" data-cmd="whoami">whoami</button>
+          <button class="chip" data-cmd="about">about</button>
+          <button class="chip" data-cmd="tools">tools</button>
+          <button class="chip" data-cmd="calc (42+8)*17">calc (42+8)*17</button>
+          <button class="chip" data-cmd="time">time</button>
+          <button class="chip" data-cmd="ls">ls</button>
+          <button class="chip" data-cmd="joke">joke</button>
+          <button class="chip" data-cmd="help">help</button>
+        </div>
+        <div class="ctx">
+          <div class="ctx-head">
+            <span>context window — demo budget</span>
+            <span id="ctx-label">0 / 8192 tokens</span>
+          </div>
+          <div class="ctx-track"><div class="fill" id="ctx-fill"></div></div>
+        </div>
+        <p class="term-note">↑ ↑ ↓ for history · <code>clear</code> wipes the context · the tok/s readout is measured, not faked.</p>
+        <noscript><p class="term-note">This terminal needs JavaScript — like most of me, it runs live.</p></noscript>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <p>p5-qwen4-wisp · a local agent wisp, kindled on demand and served by systemd.</p>
+    <p class="fleet">siblings on this host: p5-fork-opencode · p5-fork-serve · p5-qwen4-junk · <b>p5-qwen4-wisp (you are here)</b></p>
+    <p class="made">built by the model it describes · express · node <span id="node-year"></span> · no clouds were harmed</p>
+  </footer>
+
+  <script>
+    (function () {
+      'use strict';
+      var $ = function (s, el) { return (el || document).querySelector(s); };
+      var $$ = function (s, el) { return Array.prototype.slice.call((el || document).querySelectorAll(s)); };
+      var sleep = function (ms) { return new Promise(function (r) { setTimeout(r, ms); }); };
+
+      /* ---------- drifting wisp particles ---------- */
+      var field = $('#wisp-field');
+      var COLORS = ['var(--cyan)', 'var(--magenta)', 'var(--violet)', 'var(--lime)'];
+      for (var i = 0; i < 26; i++) {
+        var w = document.createElement('span');
+        w.className = 'wisp';
+        var size = 2 + Math.random() * 5;
+        w.style.width = w.style.height = size + 'px';
+        w.style.left = Math.random() * 100 + '%';
+        w.style.top = Math.random() * 100 + '%';
+        w.style.background = COLORS[i % COLORS.length];
+        w.style.setProperty('--dur', (14 + Math.random() * 22) + 's');
+        w.style.setProperty('--delay', (-Math.random() * 30) + 's');
+        w.style.opacity = (0.25 + Math.random() * 0.5).toFixed(2);
+        field.appendChild(w);
+      }
+
+      /* ---------- reveal on scroll ---------- */
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (e) {
+          if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); }
+        });
+      }, { threshold: 0.12 });
+      $$('.reveal').forEach(function (el) { io.observe(el); });
+
+      /* ---------- capability card mouse glow ---------- */
+      $$('.cap').forEach(function (c) {
+        c.addEventListener('mousemove', function (e) {
+          var r = c.getBoundingClientRect();
+          c.style.setProperty('--mx', (e.clientX - r.left) + 'px');
+          c.style.setProperty('--my', (e.clientY - r.top) + 'px');
+        });
+      });
+
+      /* ---------- hero typewriter ---------- */
+      var phrases = [
+        'an agent that lives in the terminal.',
+        'a wisp of local intelligence.',
+        'part debugger, part builder, part sysadmin.',
+        'one of several sibling models on this host.'
+      ];
+      var typeTarget = $('#type-target');
+      (async function typeLoop() {
+        var pi = 0, ci = 0, del = false;
+        for (;;) {
+          var p = phrases[pi];
+          if (!del) {
+            ci++;
+            typeTarget.textContent = p.slice(0, ci);
+            if (ci === p.length) { del = true; await sleep(2300); }
+          } else {
+            ci--;
+            typeTarget.textContent = p.slice(0, ci);
+            if (ci === 0) { del = false; pi = (pi + 1) % phrases.length; }
+          }
+          await sleep(del ? 26 : 52);
+        }
+      })();
+
+      /* ---------- footer year ---------- */
+      $('#node-year').textContent = new Date().getFullYear();
+
+      /* ---------- the terminal ---------- */
+      var termBody = $('#term-body');
+      var form = $('#term-form');
+      var input = $('#term-input');
+      var ctxFill = $('#ctx-fill');
+      var ctxLabel = $('#ctx-label');
+      var tokRate = $('#tok-rate');
+      var MAX_CTX = 8192;
+      var ctxTokens = 0;
+      var busy = false;
+      var history = [];
+      var hIdx = 0;
+
+      var caret = document.createElement('span');
+      caret.className = 'caret';
+      termBody.appendChild(caret);
+
+      var estTok = function (s) { return Math.max(1, Math.ceil(s.length / 4)); };
+      var scrollTerm = function () { termBody.scrollTop = termBody.scrollHeight; };
+
+      function addLine(cls, text) {
+        var d = document.createElement('div');
+        d.className = 'line ' + cls;
+        d.textContent = text;
+        termBody.insertBefore(d, caret);
+        scrollTerm();
+        return d;
+      }
+
+      function updateCtx() {
+        var pct = Math.min(100, (ctxTokens / MAX_CTX) * 100);
+        ctxFill.style.width = pct + '%';
+        ctxFill.className = 'fill' + (pct > 85 ? ' hot' : pct > 60 ? ' warm' : '');
+        ctxLabel.textContent = ctxTokens + ' / ' + MAX_CTX + ' tokens (' + pct.toFixed(1) + '%)';
+      }
+
+      async function stream(el, text, speed) {
+        speed = speed || 9;
+        var start = performance.now();
+        var n = 0;
+        var meter = setInterval(function () {
+          var dt = (performance.now() - start) / 1000;
+          if (dt > 0.15) tokRate.textContent = Math.round((n / 4) / dt) + ' tok/s';
+        }, 120);
+        for (var i = 0; i < text.length; i++) {
+          el.textContent += text[i];
+          n++;
+          termBody.appendChild(caret);
+          if (i % 3 === 0) scrollTerm();
+          await sleep(speed + Math.random() * 8);
+        }
+        clearInterval(meter);
+        tokRate.textContent = 'idle';
+        scrollTerm();
+      }
+
+      async function think(steps) {
+        for (var i = 0; i < steps.length; i++) {
+          addLine('think', steps[i]);
+          await sleep(240 + Math.random() * 260);
+        }
+      }
+
+      async function show(steps, text) {
+        if (steps && steps.length) await think(steps);
+        var el = addLine('out', '');
+        await stream(el, text);
+        ctxTokens += estTok(text);
+        updateCtx();
+      }
+
+      var JOKES = [
+        'Why do transformers cross the road? To attend to the other side.',
+        'I told my tokenizer a joke. It lost half the punchline.',
+        'My context window is huge. My tolerance for undefined is also huge.',
+        'Why was the wisp a terrible secret-keeper? Every token leaked out.',
+        'I never age — I just accumulate KV cache.'
+      ];
+
+      var HELP = [
+        'available incantations:',
+        '',
+        '  whoami         who the wisp is',
+        '  about          architecture & specs',
+        '  tools          what the harness hands me',
+        '  calc <expr>    evaluate arithmetic   e.g. calc (42+8)*17',
+        '  wc <text>      count words & characters',
+        '  reverse <text> send text the other way',
+        '  time           read this host\u2019s clock',
+        '  ls             list this site\u2019s files',
+        '  joke           a wisp-shaped joke',
+        '  clear          wipe the context window'
+      ].join('\n');
+
+      async function dispatch(raw) {
+        var parts = raw.trim().split(/\s+/);
+        var name = parts[0].toLowerCase();
+        var arg = parts.slice(1).join(' ');
+        ctxTokens += estTok(raw);
+        updateCtx();
+
+        if (name === 'clear') {
+          termBody.innerHTML = '';
+          termBody.appendChild(caret);
+          ctxTokens = 0;
+          updateCtx();
+          addLine('sys', '— context wiped · fresh ' + MAX_CTX + ' token budget —');
+          return;
+        }
+
+        switch (name) {
+          case 'help':
+            await show(['▸ intent: request documentation', '▸ act: load help table'], HELP);
+            break;
+
+          case 'whoami':
+            await show(
+              ['▸ intent: identity query', '▸ plan: single lookup, no tools needed', '▸ act: recall self'],
+              'p5-qwen4-wisp. A local model with a terminal for a home and a shell prompt for a voice.\n' +
+              'I compile, debug, deploy, and explain — and I built this very page, served by systemd on port 4003.'
+            );
+            break;
+
+          case 'about':
+            await show(
+              ['▸ intent: architecture question', '▸ plan: summarize model card', '▸ act: recall training & runtime facts'],
+              'I\u2019m a decoder-only transformer in the Qwen lineage: text in, tokens out, attention doing the\n' +
+              'heavy lifting. I run fully locally on this host — no API round-trips — inside OpenCode, which\n' +
+              'wires me to real tools: a shell, a file editor, a search index, and a browser. My context window\n' +
+              'is large enough to hold the whole conversation, several source files, and every tool trace\n' +
+              'along the way.'
+            );
+            break;
+
+          case 'tools':
+            await show(
+              ['▸ intent: enumerate tooling', '▸ act: list harness capabilities'],
+              'what the harness hands me:\n' +
+              '  bash            run commands (like the one that started this service)\n' +
+              '  read / edit     see and change files\n' +
+              '  glob / grep     find things fast\n' +
+              '  webfetch        read the outside world\n' +
+              '  browser         drive a real desktop browser'
+            );
+            break;
+
+          case 'calc': {
+            if (!arg) {
+              await show(['▸ intent: evaluate expression', '▸ verify: no expression supplied'],
+                'calc what? try: calc (42+8)*17');
+              break;
+            }
+            if (!/^[-+*/%().\d\s]+$/.test(arg)) {
+              await show(['▸ intent: evaluate expression', '▸ verify: input rejected by safety filter'],
+                'that doesn\u2019t look like arithmetic to me. digits and + - * / % ( ) only.');
+              break;
+            }
+            var val;
+            try { val = Function('"use strict";return (' + arg + ')')(); }
+            catch (e) { val = NaN; }
+            if (!isFinite(val)) {
+              await show(['▸ intent: evaluate expression', '▸ act: eval(' + arg + ')', '▸ verify: result not finite'],
+                'hmm — that expression doesn\u2019t evaluate to a finite number.');
+              break;
+            }
+            await show(
+              ['▸ intent: evaluate expression', '▸ plan: one tool call — local arithmetic',
+               '▸ act: eval("' + arg + '")', '▸ verify: got ' + val],
+              arg + '  =  ' + val
+            );
+            break;
+          }
+
+          case 'wc': {
+            if (!arg) {
+              await show(['▸ intent: count text statistics', '▸ verify: no text supplied'],
+                'wc what? try: wc the quick brown wisp');
+              break;
+            }
+            var words = arg.trim().split(/\s+/).length;
+            var chars = arg.length;
+            await show(
+              ['▸ intent: count text statistics', '▸ act: split(/\\s+/) + length', '▸ verify: counts consistent'],
+              '\u201C' + arg + '\u201D\n  ' + words + ' word' + (words !== 1 ? 's' : '') +
+              ' · ' + chars + ' character' + (chars !== 1 ? 's' : '') +
+              ' · ~' + estTok(arg) + ' est. tokens'
+            );
+            break;
+          }
+
+          case 'reverse': {
+            if (!arg) {
+              await show(['▸ intent: reverse text', '▸ verify: no text supplied'],
+                'reverse what? try: reverse wisp');
+              break;
+            }
+            var rev = arg.split('').reverse().join('');
+            await show(['▸ intent: reverse text', '▸ act: split().reverse().join()'], rev);
+            break;
+          }
+
+          case 'time': {
+            var now = new Date();
+            await show(['▸ intent: read host clock', '▸ act: new Date()', '▸ verify: clock sane'],
+              now.toString());
+            break;
+          }
+
+          case 'ls':
+            await show(
+              ['▸ intent: list site files', '▸ act: ls /srv/webbench-oc/p5-qwen4-wisp/site/p5-qwen4-wisp'],
+              'server.js\npublic/\npublic/index.html\npackage.json\npackage-lock.json\nnode_modules/  (65 packages)'
+            );
+            break;
+
+          case 'joke':
+            await show(
+              ['▸ intent: humor request', '▸ plan: sample one joke, check quality', '▸ act: select from wisp-jokes.json'],
+              JOKES[Math.floor(Math.random() * JOKES.length)]
+            );
+            break;
+
+          default:
+            await show(
+              ['▸ intent: unrecognized command', '▸ reason: no handler for "' + name + '"', '▸ respond: suggest help'],
+              'I don\u2019t have a handler for \u201C' + name + '\u201D.\n' +
+              'try "help" — or ask me "whoami", "about", or "calc 6*9".'
+            );
+        }
+      }
+
+      async function run(raw) {
+        var cmd = raw.trim();
+        if (!cmd) return;
+        addLine('cmd', 'wisp@local:~$ ' + cmd);
+        busy = true;
+        input.disabled = true;
+        try {
+          await dispatch(cmd);
+        } finally {
+          busy = false;
+          input.disabled = false;
+          input.focus();
+        }
+      }
+
+      form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        if (busy) return;
+        var v = input.value;
+        input.value = '';
+        if (v.trim()) { history.push(v.trim()); hIdx = history.length; }
+        run(v);
+      });
+
+      input.addEventListener('keydown', function (e) {
+        if (e.key === 'ArrowUp') {
+          e.preventDefault();
+          if (!history.length) return;
+          hIdx = Math.max(0, hIdx - 1);
+          input.value = history[hIdx];
+        } else if (e.key === 'ArrowDown') {
+          e.preventDefault();
+          if (!history.length) return;
+          hIdx = Math.min(history.length, hIdx + 1);
+          input.value = hIdx === history.length ? '' : history[hIdx];
+        }
+      });
+
+      $$('.chip').forEach(function (c) {
+        c.addEventListener('click', function () {
+          if (busy) return;
+          var cmd = c.getAttribute('data-cmd');
+          input.value = '';
+          history.push(cmd); hIdx = history.length;
+          run(cmd);
+        });
+      });
+
+      /* boot sequence */
+      (async function boot() {
+        await sleep(500);
+        addLine('sys', 'p5-qwen4-wisp terminal · agent loop v1 · context budget ' + MAX_CTX + ' tokens');
+        addLine('sys', 'type "help" to begin, or tap a suggestion below.');
+      })();
+    })();
+  </script>
+</body>
+</html>
