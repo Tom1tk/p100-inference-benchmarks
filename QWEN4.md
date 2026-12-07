@@ -316,6 +316,21 @@ The model is [AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF](https://huggingface.co/A
   - Observed total during Q23 was anon 1.7 + shmem 15.0 = **16.7 GB**, under the 18 GB ceiling.
   - Fixed: every watchdog in `scripts/` now counts anon + shmem.
 
+### Q24: maximum context for the AtomicChat serve command (2026-12-07)
+
+The command is the Q23 serve command unchanged except for `-c`. Each probe was one load and one fill (`scripts/qwen4/run-q24-maxctx.sh`).
+
+| `-c` | Result | Fill tokens | Prefill (t/s) | Decode (t/s) | Peak VRAM per card | RAM (anon+shmem) |
+|---|---|---|---|---|---|---|
+| 262144 | OOM: compute buffer of 1,466 MiB on card 0 | - | - | - | - | - |
+| 229376 | OOM: compute buffer of 1,297 MiB on card 0 | - | - | - | - | - |
+| 172032 | pass | 166,889 | 977.8 | 48.92 | 15,419 MiB | 16.6 GB |
+| **204800** | **pass** | **198,748** | **952.4** | **46.47** | **16,099 / 16,269 MiB** | **16.6 GB** |
+
+- **Per-token cost:** the KV cache is 25 KiB/token in total. That is attention K+V at 20 KiB across 10 layers plus the indexer K at 5 KiB, split across both cards. The compute buffer adds about 5.3 KiB/token per card, so each card pays about 17.8 KiB/token.
+- **Limit:** VRAM sets the limit, not RAM. RAM stays at 16.6 GB whatever the context.
+- **Max context: `-c 204800` (200k).** About 170 MiB per card is left after a full fill, and the answer was coherent.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**

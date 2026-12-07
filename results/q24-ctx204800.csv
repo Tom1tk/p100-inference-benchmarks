@@ -1,0 +1,2 @@
+target,prompt_n,prefill_tps,decode_tps,draft_n,draft_accepted,vram0_mib,vram1_mib,peak_c,anon_gb
+198800,198748,952.4,46.47,,,16099,16099,65,16.6

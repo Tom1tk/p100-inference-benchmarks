@@ -1752,3 +1752,10 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - Q22 depth: 16k 1,086 / 67.5; 96k 1,040 / 55.3. Level with Q19.
 - Q23 web bench: 799 s, 3/3. Stages took 97 / 223 / 97 s and generated 24k tokens (Q20: 58k). Play-test pending.
 - The pinned engram showed as shmem, not anon, so the watchdogs were blind to it. Total was 16.7 GB, under the ceiling. All watchdogs now count anon + shmem.
+
+## 2026-12-07 — Q24: max context, AtomicChat serve command
+
+- 262144 and 229376 OOM at the compute-buffer reserve.
+- 172032 passes: 978 / 48.9 t/s.
+- **204800 passes**: a 198,748-token fill ran at 952 / 46.5 t/s, with 16,099 of 16,269 MiB used per card, 65 °C and 16.6 GB RAM.
+- VRAM is the limit; RAM is flat.
