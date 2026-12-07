@@ -255,6 +255,33 @@ Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHIT
 - Peak temperature was 61 °C and anon RAM 12.9 GB.
 - **Not adopted yet.** It still needs a KLD gate against mainline, a depth sweep to 96k, and a rerun of the opencode web bench.
 
+### Q18: KLD gate for the wisp fork (2026-12-07)
+
+`scripts/qwen4/run-q18-kld.sh`, the same method as Q12: wikitext logits from mainline as the reference, then the fork against them. `GGML_CUDA_P2P=1 -sm tensor --fit off`.
+
+| Arm | Mean KLD | p99 | p99.9 | Same top token |
+|---|---|---|---|---|
+| wisp ub512 | 0.0101 | 0.151 | 0.376 | 96.57% |
+| wisp ub1 (the decode path, with the hyper-connection fusions on) | **0.0099** | 0.156 | 0.359 | 96.81% |
+| Junk fork (Q12) | 0.0102 / 0.0122 | | | |
+
+**Pass**: under the 0.018 gate and level with the junk fork. Peak temperature was 55 °C.
+
+### Q19: wisp depth sweep at 100k context (2026-12-07)
+
+`scripts/qwen4/run-q19-depth.sh`, the same method as Q13: one request per depth, `-c 102400 -np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 -ub 1024`, no MTP.
+
+| Depth | Prefill t/s | Decode t/s | Q13, junk fork with MTP (prefill / decode) |
+|---|---|---|---|
+| 16k | 1,110 | 67.4 | 608 / 53.5 |
+| 32k | 1,101 | 63.0 | 581 / 46.8 |
+| 64k | 1,069 | 58.8 | 498 / 40.7 |
+| 96k | **1,039** | **55.2** | 437 / 33.4 |
+
+- At 96k this is +138% prefill and +65% decode. Depth decay is much flatter: prefill drops 6% from 16k to 96k (the junk fork dropped 28%), and decode drops 18% (the junk fork dropped 38%).
+- VRAM is 14.4 GB on each card, evenly split. Host anon RAM peaked at 14.8 GB at 96k, under the 15.5 GB watchdog but with little room to spare. Peak temperature was 65 °C.
+- **Candidate serve command:** the wisp fork with the Q19 flags. The next step is a Q16-style web bench on it, which needs the user's go-ahead.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
@@ -328,6 +355,7 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 
 ## Next
 
+- **Web bench on the wisp serve command (Q19 flags)**: awaiting user go-ahead. It runs on the opencode background service and can be watched live (WEB_BENCH.md).
 - Track upstream #28734 (sparse top-k QSA kernel). It is the only lever on the depth decay.
 - Rebase the fork onto current mainline if long context shows missing fixes.
 - **Q16 stage-3 cache miss (140 s, bites hard in real use):** waiting on the user's RAM upgrade. Then raise `--cache-ram` (about 2.2 GB for a 68k session, about 3.5 GB for 96k) and rerun Q16. A bigger cache only fixes the "state too big to save" half. Also check whether `-sps 0.9` still routes the request to the empty slot.

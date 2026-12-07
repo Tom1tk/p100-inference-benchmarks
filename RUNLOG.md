@@ -1724,3 +1724,15 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - **Q17a, no MTP:** prefill 1,055 short and 1,122 at 16k; decode 72.7 short and **67.7 at 16k**. The junk fork with MTP managed 560 / 608 prefill and 70.5 / 53.5 decode.
 - **Q17b, MTP 2:** 957 / 990 prefill and 64.1 / 57.4 decode. MTP costs this fork 12-15%.
 - Peak 61 °C, anon RAM 12.9 GB. Next: KLD gate, depth sweep, web bench.
+
+## 2026-12-07 — Q18 + Q19: wisp fork KLD gate and depth sweep (Qwen4)
+
+- **Q18 KLD:** ub512 0.0101 and ub1 0.0099 mean KLD; 96.6 / 96.8% same top token. Passes the 0.018 gate, level with the junk fork (Q12).
+- **Q19 depth sweep** (`-c 102400`, no MTP), prefill / decode in t/s:
+  - 16k: 1,110 / 67.4
+  - 32k: 1,101 / 63.0
+  - 64k: 1,069 / 58.8
+  - 96k: 1,039 / 55.2
+- Against Q13 (the junk fork with MTP) at 96k: 437 / 33.4.
+- Resources: 14.4 GB VRAM per card, anon RAM 14.8 GB peak, 65 °C peak.
+- Web bench script: now runs on the opencode background service so runs can be watched live. The project config hides operator skills, giving prompt parity with the isolated runs (mock diff). Commits 1b38448 (reverted), d718ba3, 647e7c0.
