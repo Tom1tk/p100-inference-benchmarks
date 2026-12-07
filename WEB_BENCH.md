@@ -184,8 +184,10 @@ Update this table when a run claims an index. Never reuse one.
     model. Later `--continue` turns don't; their system prompt is byte-identical, with history appended.
 - Node.js and `npm` available to the agent, plus sudo (the prompt supplies the
   password) for `systemctl`.
-- The agent's opencode config, sessions and caches live in an isolated HOME/XDG tree
-  at `/srv/webbench-oc/<label>/home/`. The operator's `~/.config/opencode` is never touched.
+- Since 2026-12-07 the stages run on the operator's opencode background service, without `--standalone` or an isolated HOME,
+  so a run shows up live in any opencode TUI opened in `/srv/webbench-oc/<label>/site`. The `webbench` provider is a project
+  config at `/srv/webbench-oc/<label>/opencode.json`, and `~/.config/opencode` is not edited. Runs before this date used an
+  isolated HOME/XDG tree under `/srv/webbench-oc/<label>/home/`.
 
 ### Tunables
 

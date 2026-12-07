@@ -86,14 +86,15 @@ AGGREGATE="results/web-bench.csv"
 SITE_COPY="sites/${LABEL}"   # committed copy of the site source, taken after the run
 # The agent works outside /root: opencode walks up from its cwd and loads /root/.claude/skills
 # into the system prompt (verified 2026-10-15 against a mock server), so a site under this
-# repo would get the operator's skills. Isolated HOME/XDG keeps ~/.config/opencode untouched.
+# repo would get the operator's skills.
+# Since 2026-12-07 the stages run on the operator's opencode background service, so the session shows up
+# in any opencode TUI on this box while it runs. The webbench provider lives in a project config at
+# $OC_ROOT/opencode.json (found by walking up from the site dir); ~/.config/opencode is not touched.
 OC_ROOT="/srv/webbench-oc/${LABEL}"
-OC_HOME="${OC_ROOT}/home"
 SITE_DIR="${OC_ROOT}/site"
 
 rm -f "$METRICS" "${METRICS}.stage"
-rm -rf "$OC_HOME"
-mkdir -p "$SITE_DIR" "$OC_HOME/.config/opencode"
+mkdir -p "$SITE_DIR"
 
 # --- Preflight --------------------------------------------------------------
 echo "=== preflight ==="
@@ -179,9 +180,9 @@ if [[ -z "${OUTCOME:-}" ]]; then
     PROXY_PID=$!
     sleep 2
 
-    # Isolated opencode config. v2 schema: providers.<id>.settings.baseURL; header/chunk
+    # Project opencode config. v2 schema: providers.<id>.settings.baseURL; header/chunk
     # timeouts reject `false`, so give them an hour (a 98k prefill can outlast the 300 s default).
-    cat > "${OC_HOME}/.config/opencode/opencode.json" <<EOF
+    cat > "${OC_ROOT}/opencode.json" <<EOF
 {
   "share": "disabled",
   "providers": {
@@ -213,12 +214,10 @@ EOF
         # --continue keeps stages 2 and 3 in the same session, so the agent sees
         # the site it already built rather than rediscovering it (and the prompt prefix stays cacheable).
         # </dev/null: `opencode run` reads a piped stdin and hangs on an open one.
-        OC_ARGS=(run --standalone --auto -m "webbench/${LABEL}")
+        OC_ARGS=(run --auto -m "webbench/${LABEL}")
         [[ "$STAGE" -gt 1 ]] && OC_ARGS+=(--continue)
 
-        ( cd "$SITE_DIR" && HOME="$OC_HOME" XDG_CONFIG_HOME="$OC_HOME/.config" XDG_DATA_HOME="$OC_HOME/.local/share" \
-            XDG_CACHE_HOME="$OC_HOME/.cache" XDG_STATE_HOME="$OC_HOME/.local/state" \
-            OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 \
+        ( cd "$SITE_DIR" && OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 \
             timeout "$STAGE_TIMEOUT" "$OPENCODE" "${OC_ARGS[@]}" "$PROMPT" < /dev/null ) \
             >> "$AGENT_LOG" 2>&1
         STATUS=$?
