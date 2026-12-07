@@ -187,6 +187,24 @@ Update this table when a run claims an index. Never reuse one.
 - The agent's opencode config, sessions and caches live in an isolated HOME/XDG tree
   at `/srv/webbench-oc/<label>/home/`. The operator's `~/.config/opencode` is never touched.
 
+### Watching a run live (since 2026-12-07)
+
+The three stages run against one `opencode serve` on port **4100+index**, which binds to 127.0.0.1 with a random password.
+That makes the agent's session an ordinary opencode session: you can attach to it while it runs, and browse it afterwards.
+Before 2026-12-07 each stage used a private `--standalone` server. The model sees the same requests either way.
+
+```bash
+# TUI, on the rig:
+OPENCODE_SERVER_PASSWORD=$(cat /srv/webbench-oc/<label>/server-password) opencode --server http://127.0.0.1:41NN
+# Web UI from another machine: tunnel the port, then open http://localhost:41NN and use the same password
+ssh -L 41NN:127.0.0.1:41NN root@192.168.68.110
+```
+
+- **Watch only.** Typing into the session adds requests and contaminates the run.
+- `OC_HOST=0.0.0.0` binds to the LAN instead (password still required).
+- The opencode server stops when the run ends. To browse a finished session, start `opencode serve` again with that label's `home/` as `HOME` and the `XDG_*` dirs, as the script does.
+- Tested against a mock model on 2026-12-07: `--continue` and auto-approved shell tool calls both work through the shared server.
+
 ### Tunables
 
 | Env var | Default | When to change |

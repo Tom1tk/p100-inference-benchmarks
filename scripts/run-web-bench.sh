@@ -65,8 +65,10 @@ OPENCODE="${OPENCODE:-/root/.opencode/bin/opencode}"
 SITE_PORT=$((4000 + IDX))
 SERVER_PORT=$((8100 + IDX))
 PROXY_PORT=$((8200 + IDX))
+OC_PORT=$((4100 + IDX))   # opencode server: attach to it to watch the session live
+OC_HOST="${OC_HOST:-127.0.0.1}"
 
-for port in "$SITE_PORT" "$SERVER_PORT" "$PROXY_PORT"; do
+for port in "$SITE_PORT" "$SERVER_PORT" "$PROXY_PORT" "$OC_PORT"; do
     if ss -ltn 2>/dev/null | grep -q ":${port}\b"; then
         echo "ERROR: port $port is already in use - pick a different index" >&2
         ss -ltnp 2>/dev/null | grep ":${port}\b" >&2
@@ -113,9 +115,9 @@ fi
 # --- Teardown ---------------------------------------------------------------
 # The site's systemd unit is deliberately left running - hosting every model's
 # site at once is the point of the per-index port scheme.
-SERVER_PID=""; PROXY_PID=""; MONITOR_PID=""
+SERVER_PID=""; PROXY_PID=""; MONITOR_PID=""; OC_PID=""
 cleanup() {
-    for pid in "$PROXY_PID" "$SERVER_PID" "$MONITOR_PID"; do
+    for pid in "$OC_PID" "$PROXY_PID" "$SERVER_PID" "$MONITOR_PID"; do
         [[ -n "$pid" ]] && kill "$pid" 2>/dev/null
     done
 }
@@ -196,6 +198,19 @@ if [[ -z "${OUTCOME:-}" ]]; then
 }
 EOF
 
+    # One opencode server for all three stages, so the session is a normal one you can attach to live:
+    #   OPENCODE_SERVER_PASSWORD=$(cat $OC_ROOT/server-password) opencode --server http://127.0.0.1:$OC_PORT
+    # The password file lives outside the repo (logs are committed).
+    OC_ENV=(HOME="$OC_HOME" XDG_CONFIG_HOME="$OC_HOME/.config" XDG_DATA_HOME="$OC_HOME/.local/share"
+            XDG_CACHE_HOME="$OC_HOME/.cache" XDG_STATE_HOME="$OC_HOME/.local/state"
+            OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1)
+    ( umask 077; python3 -c 'import secrets;print(secrets.token_urlsafe(18))' > "$OC_ROOT/server-password" )
+    ( cd "$SITE_DIR" && exec env "${OC_ENV[@]}" OPENCODE_SERVER_PASSWORD="$(cat "$OC_ROOT/server-password")" \
+        "$OPENCODE" serve --hostname "$OC_HOST" --port "$OC_PORT" < /dev/null > "$OC_ROOT/serve.log" 2>&1 ) &
+    OC_PID=$!
+    for _ in $(seq 1 30); do grep -q 'listening' "$OC_ROOT/serve.log" 2>/dev/null && break; sleep 1; done
+    echo "=== watch live: OPENCODE_SERVER_PASSWORD=\$(cat $OC_ROOT/server-password) $OPENCODE --server http://127.0.0.1:${OC_PORT}  (web UI on the same URL) ==="
+
     OUTCOME="ok"
     for STAGE in 1 2 3; do
         PROMPT=$(awk "/<!-- STAGE ${STAGE} -->/{f=1;next} /<!-- END STAGE ${STAGE} -->/{f=0} f" \
@@ -213,12 +228,10 @@ EOF
         # --continue keeps stages 2 and 3 in the same session, so the agent sees
         # the site it already built rather than rediscovering it (and the prompt prefix stays cacheable).
         # </dev/null: `opencode run` reads a piped stdin and hangs on an open one.
-        OC_ARGS=(run --standalone --auto -m "webbench/${LABEL}")
+        OC_ARGS=(run --server "http://127.0.0.1:${OC_PORT}" --auto -m "webbench/${LABEL}")
         [[ "$STAGE" -gt 1 ]] && OC_ARGS+=(--continue)
 
-        ( cd "$SITE_DIR" && HOME="$OC_HOME" XDG_CONFIG_HOME="$OC_HOME/.config" XDG_DATA_HOME="$OC_HOME/.local/share" \
-            XDG_CACHE_HOME="$OC_HOME/.cache" XDG_STATE_HOME="$OC_HOME/.local/state" \
-            OPENCODE_DISABLE_AUTOUPDATE=1 OPENCODE_DISABLE_MODELS_FETCH=1 \
+        ( cd "$SITE_DIR" && exec env "${OC_ENV[@]}" OPENCODE_SERVER_PASSWORD="$(cat "$OC_ROOT/server-password")" \
             timeout "$STAGE_TIMEOUT" "$OPENCODE" "${OC_ARGS[@]}" "$PROMPT" < /dev/null ) \
             >> "$AGENT_LOG" 2>&1
         STATUS=$?
@@ -237,6 +250,7 @@ fi
 
 mkdir -p "$SITE_COPY" && rsync -a --exclude node_modules "${SITE_DIR}/" "${SITE_COPY}/"
 
+kill "$OC_PID" 2>/dev/null; OC_PID=""
 kill "$PROXY_PID" 2>/dev/null; PROXY_PID=""
 kill "$SERVER_PID" 2>/dev/null; SERVER_PID=""
 kill "$MONITOR_PID" 2>/dev/null; MONITOR_PID=""
