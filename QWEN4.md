@@ -291,6 +291,20 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 - **[freshie77](https://github.com/freshie77/p100-llama-cpp):** `-sm layer` beats `-sm tensor` on A3B (50 vs 21 t/s),
   and CUDA graphs measured -1.4% on the 27B.
 
+## Research notes (2026-12-07)
+
+- **[wispoffates/llama.cpp `p100-series`](https://github.com/wispoffates/llama.cpp) v5.50/v5.51 (2026-12-04/05) adds Qwen4** on upstream `59b716523`. It was measured on 2xP100 at 150 W with `-sm tensor`, `GGML_CUDA_P2P=1` and no MTP, against stock master:
+  - UD-Q4_K_XL served decode 43.5 -> 63.2 (v5.50) -> **70.8-71.6 t/s** (v5.51: three hyper-connection fusions, -24% kernel launches).
+  - A 20K-token prompt: prefill 654 -> **799 t/s**, decode at that depth 42.5 -> 58.4 (v5.51 adds about +6% at 16K).
+  - Ours at 16k (Q11b/Q13): 70.5 t/s short-context decode, 53.5 decode and 560-608 prefill after a 16k prompt.
+  - It also ships P100 GDN fusions, sparse QSA attention in the tile FA kernel, and an in-kernel P2P AllReduce tensor-split engine (it beats layer split there: qwen36 A3B 93 vs 64 t/s).
+  - **MTP costs this fork 10-18%** at about 45% acceptance; their recommendation is to serve without it.
+  - Their PLE table is read through the page cache, which is ruled out here (HDDs). We'd keep `-ot per_layer_token_embd=CPU --load-mode none`, and need `--fit off` or `-ot` is ignored (upstream #33908).
+- **Our P2P works:** `nvidia-smi topo -p2p r` reports OK between the two cards (PHB).
+- **[llama.cpp #33945](https://github.com/ggml-org/llama.cpp/issues/33945)** (closed 2026-12-07): Qwen4 decode of about 12 t/s at depth turned out to be the PLE table mmapped from an HDD; the SSD gave 4-5x. This confirms the no-disk rule. Upstream sparse FA for q8_0 K/V (#33682) gave nothing there.
+- **[qr0n #2](https://github.com/qr0n/p100-llama-cpp/issues/2)**: on 4xP100 with a Qwen3.6 A3B, MTP cost about 20% at 0.86 acceptance on a fast fork. Same pattern as wispoffates.
+- Unchecked leads: [ik_llama.cpp #2738](https://github.com/ikawrakow/ik_llama.cpp/pull/2738) (CUDA sparse FA for QSA prefill) and [2x4ever #8](https://github.com/2x4ever/llama.cpp/pull/8) (native QSA kernels plus an incremental indexer cache).
+
 ## Next
 
 - Track upstream #28734 (sparse top-k QSA kernel). It is the only lever on the depth decay.
