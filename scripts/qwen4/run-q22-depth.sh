@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+# Q22: depth check for AtomicChat Qwen4-35B-A3B-Uncensored AD-Q4_K_M on the Q19 serve command (wisp, no MTP), one load at -c 102400.
+# Its Q5_0 engram is 14.1 GB in RAM (ours 11.5): does 96k fit under the 18 GB ceiling (user, 2026-12-07)? Control: Q19 16k 1110/67.4, 96k 1039/55.2.
+set -uo pipefail
+cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+BIN=/root/wisp-llama.cpp-p100/build-p100/bin/llama-server
+M=/root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
+L=logs/qwen4/q22-depth; CSV=results/q22-depth.csv
+DEPTHS=${DEPTHS:-"16000 96000"}
+
+ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > $L-temps.log 2>/dev/null & MON=$!
+GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off -sm tensor -ngl 999 -fa on \
+    -ub 1024 -b 2048 --jinja -c 102400 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048 \
+    --host 127.0.0.1 --port 8090 -np 2 > $L.server.log 2>&1 & SRV=$!
+( while kill -0 $SRV 2>/dev/null; do
+    a=$(awk '/^anon /{print $2}' /sys/fs/cgroup/memory.stat)
+    [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
+    sleep 2; done ) &
+trap 'kill $SRV $MON 2>/dev/null; wait $SRV 2>/dev/null' EXIT
+until curl -sf localhost:8090/health >/dev/null; do
+  kill -0 $SRV 2>/dev/null || { echo "SERVER DIED"; grep -v 'unused tensor' $L.server.log | tail -5; exit 1; }
+  sleep 5
+done
+nvidia-smi --query-gpu=index,memory.used --format=csv,noheader | tr '\n' ' '; echo "(after load)"
+
+echo "target,prompt_n,prefill_tps,decode_tps,draft_n,draft_accepted,vram0_mib,vram1_mib,peak_c,anon_gb" > $CSV
+for d in $DEPTHS; do
+  python3 - "$d" > $L.req.json <<'PY'
+import json, sys, urllib.request
+d = int(sys.argv[1]); text = open("prompts/h26-100k-prompt.txt").read()
+def ntok(s):
+    r = urllib.request.urlopen(urllib.request.Request("http://localhost:8090/tokenize",
+        json.dumps({"content": s}).encode(), {"Content-Type": "application/json"}))
+    return len(json.load(r)["tokens"])
+cut = int(len(text) * d / ntok(text))
+print(json.dumps({"messages": [{"role": "user", "content": "Summarise the following in three bullet points.\n\n" + text[:cut]}],
+    "max_tokens": 200, "temperature": 0, "cache_prompt": False, "chat_template_kwargs": {"enable_thinking": False}}))
+PY
+  curl -s -m 1800 localhost:8090/v1/chat/completions -H 'Content-Type: application/json' -d @$L.req.json > $L-$d.resp.json \
+    || { echo "$d: request failed (server killed?)"; break; }
+  vram=$(nvidia-smi --query-gpu=memory.used --format=csv,noheader,nounits | paste -sd,)
+  peak=$(tr '|' '\n' < $L-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)
+  anon=$(awk '/^anon /{printf "%.1f",$2/1e9}' /sys/fs/cgroup/memory.stat)
+  python3 -c 'import json,sys;t=json.load(open(sys.argv[1]))["timings"];print("%s,%d,%.1f,%.2f,%s,%s,%s,%s,%s"%(sys.argv[2],t["prompt_n"],t["prompt_per_second"],t["predicted_per_second"],t.get("draft_n",""),t.get("draft_n_accepted",""),sys.argv[3],sys.argv[4],sys.argv[5]))' \
+    $L-$d.resp.json $d "$vram" "$peak" "$anon" | tee -a $CSV || { echo "$d: bad response"; head -c 300 $L-$d.resp.json; break; }
+done
+column -s, -t $CSV

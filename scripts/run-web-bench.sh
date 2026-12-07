@@ -30,7 +30,7 @@ STAGE_TIMEOUT="${STAGE_TIMEOUT:-3600}"
 LOAD_TIMEOUT="${LOAD_TIMEOUT:-900}" # model load is 4-8 min; 15 min covers disk contention
 
 ABORT_TEMP=80
-RAM_LIMIT="${RAM_LIMIT:-15500000000}"  # cgroup anon kill line: user ceiling 16 GB for model loads (2026-12-05)
+RAM_LIMIT="${RAM_LIMIT:-17500000000}"  # cgroup anon kill line: user ceiling 18 GB for model loads (2026-12-07)
 PREFLIGHT_TEMP=70
 
 # --- Arguments --------------------------------------------------------------
