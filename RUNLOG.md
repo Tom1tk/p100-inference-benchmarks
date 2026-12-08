@@ -1759,3 +1759,9 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - 172032 passes: 978 / 48.9 t/s.
 - **204800 passes**: a 198,748-token fill ran at 952 / 46.5 t/s, with 16,099 of 16,269 MiB used per card, 65 °C and 16.6 GB RAM.
 - VRAM is the limit; RAM is flat.
+
+## 2026-12-08 — Q25: vision (F16 mmproj) at 128k
+
+- The image was described correctly. The 126k fill ran at 1,010 / 50.4 t/s.
+- Card 0 peaked at 15,855 MiB, since the mmproj sits on CUDA0.
+- Added `qwen4-atomic-vision.service`. It is the hosted service and the boot default. `qwen4-atomic-serve` (200k text) is disabled; the two conflict.

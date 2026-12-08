@@ -1,0 +1,22 @@
+[Unit]
+Description=llama-server: Qwen4-35B-A3B-Uncensored AD-Q4_K_M + vision (F16 mmproj), 128k ctx, both cards (Q25)
+Documentation=file:///root/p100-benchmarks/QWEN4.md
+After=network-online.target
+Wants=network-online.target
+Conflicts=qwen4-atomic-serve.service
+
+[Service]
+Environment=GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID
+ExecStart=/root/wisp-llama.cpp-p100/build-p100/bin/llama-server \
+  -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
+  -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
+  -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
+  -c 131072 -kvu -np 2 -ctxcp 4 -sps 0.9 --cache-ram 2048 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
+  --jinja --host 0.0.0.0 --port 8080
+# RAM ceiling 18 GB (user, 2026-12-07); counts the pinned engram (shmem) too.
+MemoryMax=18G
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

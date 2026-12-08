@@ -331,6 +331,18 @@ The command is the Q23 serve command unchanged except for `-c`. Each probe was o
 - **Limit:** VRAM sets the limit, not RAM. RAM stays at 16.6 GB whatever the context.
 - **Max context: `-c 204800` (200k).** About 170 MiB per card is left after a full fill, and the answer was coherent.
 
+### Q25: vision for the AtomicChat serve command (2026-12-08)
+
+The vision add-on is AtomicChat's `mmproj-Qwen4-35B-A3B-F16.gguf` (0.9 GB, sha256 verified). It runs on CUDA0 and its compute buffer is 248 MiB.
+- Settings: Q24 command plus `--mmproj`, at `-c 131072`.
+- **Image:** the test image (`prompts/q25-vision.png`) was described correctly: red circle on the left, blue square on the right, white background. The image took 805 prompt tokens.
+- **Fill:** 126,271 tokens at 1,010.2 prefill / 50.38 decode t/s.
+- **Resources:** VRAM 15,855 / 14,627 MiB (card 0 / card 1), 65 °C, RAM 16.5 GB.
+- **Limit:** card 0 carries the whole mmproj, so card 0 sets the limit: about 410 MiB is left. The estimated ceiling is about 144k, but that is untested. 128k is kept: it clears the 100k goal, and the extra 16k is not worth another load.
+- **Services:** both use :8080 and exclude each other with `Conflicts=`.
+  - `qwen4-atomic-vision` (vision, 128k) is the hosted one and is enabled at boot (user, 2026-12-08).
+  - `qwen4-atomic-serve` (text, 200k) is installed but disabled.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**

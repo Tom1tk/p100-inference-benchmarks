@@ -48,7 +48,7 @@ restates the rules that must never be re-derived from context.
 
 - **Never edit a `.sh` file while a background job is executing it.** Bash reads
   scripts incrementally; the run corrupts and the file still passes `bash -n`.
-- **`qwen4-atomic-serve.service` holds both GPUs**: it runs the Q24 serve command on 0.0.0.0:8080, is enabled at boot and capped at 18 GB with MemoryMax. Run `systemctl stop qwen4-atomic-serve` before any benchmark run and `systemctl start qwen4-atomic-serve` after it.
+- **`qwen4-atomic-vision.service` (Q25, 128k + mmproj, enabled at boot) or `qwen4-atomic-serve.service` (Q24, 200k text) holds both GPUs.** Both use 0.0.0.0:8080, are capped at 18 GB with MemoryMax, and conflict with each other. Stop whichever is running before any benchmark run and restart it afterwards. Don't stop it while it is serving: check `/slots` first.
 - Model loads take 4–8 minutes cold with no output. That is not a hang.
 - Read the results CSV for progress, not the driver's stdout — the sweep script
   writes rows incrementally, but its summary block only prints at the end.

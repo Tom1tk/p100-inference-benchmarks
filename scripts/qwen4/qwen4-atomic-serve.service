@@ -3,6 +3,7 @@ Description=llama-server: Qwen4-35B-A3B-Uncensored AD-Q4_K_M, 200k ctx, both car
 Documentation=file:///root/p100-benchmarks/QWEN4.md
 After=network-online.target
 Wants=network-online.target
+Conflicts=qwen4-atomic-vision.service
 
 [Service]
 Environment=GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID
