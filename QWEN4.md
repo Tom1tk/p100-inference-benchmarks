@@ -373,7 +373,7 @@ These figures come from about 5 hours of real opencode use by one client over th
 - **OOM kill at 15:20.** systemd's `MemoryMax=18G` killed the server after it had served about 3.5 h at `-np 1`.
   - The pinned engram (about 15 GB shmem) plus anon plus a nearly full 2 GB prompt cache crossed the ceiling. This is the risk flagged in Q24.
   - `Restart=on-failure` brought it back in about 30 s plus a 7-minute reload. The in-flight request was lost and the next one re-prefilled from cold.
-  - Proposed fix until the 80 GB RAM upgrade: `--cache-ram 1024`. That keeps all cache states smaller than the largest ones seen. After the upgrade: `--cache-ram 8192` or more, with MemoryMax raised.
+  - **Fix applied (user, 2026-12-08):** `MemoryMax=20G` and `--cache-ram 3072` on both units. There is spare host RAM before the 80 GB upgrade. 3 GB holds one full conversation state (up to 2.1 GB seen).
 - **`-np 2` failure mode.** Covered above: two concurrent 65k requests overflowed the shared 131k pool, and opencode's retries collided again on every attempt. `-np 1` had no context errors in 263 requests at up to 113k.
 - **Vision:** images worked through opencode with no errors. On startup llama.cpp warns that Qwen-VL grounding tasks want at least N image tokens (`--image-min-tokens`). Not tuned.
 - **Thermals and power:** no 80 °C abort and no throttling events in the log. The 200 W cap is unchanged.
