@@ -343,6 +343,12 @@ The vision add-on is AtomicChat's `mmproj-Qwen4-35B-A3B-F16.gguf` (0.9 GB, sha25
   - `qwen4-atomic-vision` (vision, 128k) is the hosted one and is enabled at boot (user, 2026-12-08).
   - `qwen4-atomic-serve` (text, 200k) is installed but disabled.
 
+**Services moved to `-np 1` (2026-12-08):**
+- With `-np 2 -kvu`, two concurrent opencode requests from one client (main agent plus subagent, 67.8k + 65.4k tokens) overflowed the shared 131k KV pool, even though each slot was allowed 131k.
+- The server failed both with "Context size has been exceeded". Opencode retried both together, so they collided on every retry.
+- With one slot, a single conversation gets the whole context and concurrent requests queue.
+- Benchmarks (Q19-Q25) were measured at `-np 2`.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
