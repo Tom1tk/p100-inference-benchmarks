@@ -349,6 +349,35 @@ The vision add-on is AtomicChat's `mmproj-Qwen4-35B-A3B-F16.gguf` (0.9 GB, sha25
 - With one slot, a single conversation gets the whole context and concurrent requests queue.
 - Benchmarks (Q19-Q25) were measured at `-np 2`.
 
+### Real-world hosting notes: `qwen4-atomic-vision` (2026-12-08)
+
+These figures come from about 5 hours of real opencode use by one client over the LAN. Source: the service journal.
+
+| | `-np 2` (10:23-11:41) | `-np 1` (11:41-15:20) |
+|---|---|---|
+| Completed requests | 35 | 263 |
+| Failed requests | 19 ("Context size has been exceeded") | 0 |
+| Prompt tokens served / prefilled | 1.32M / 264k | 16.5M / 1.22M |
+| **Prompt cache hit rate** | 80.0% | **92.6%** |
+| Context per request: median / max | 40k / 68k | 64k / **113k** |
+| Prefill t/s, requests with at least 4k new tokens: median (min-max) | 1,067 (968-1,118) | 1,002 (779-1,120) |
+| Decode t/s, median (min-max) | 61.5 (9.8-66.8) | 58.9 (41.5-67.6) |
+| Tokens generated | 39k | 437k |
+| Time spent in prefill / decode | 4.4 / 10.9 min | 20.9 / 124.1 min |
+
+**Decode by context depth** (`-np 1`, median): 0-20k 66.2, 20-40k 63.5, 40-60k 61.3, 60-80k 58.5, 80-113k 55.3 t/s. This matches the Q19/Q22 depth curves, so the bench numbers hold in real use.
+
+- **Decode dominates.** Decode took 86% of busy time. Prefill is cheap because the cache hits about 93% of the time: the median request prefilled only 569 new tokens on a 64k context.
+- **Cache misses.** 21 requests prefilled more than 20k tokens. 9 were full re-prefills, at 20-78k tokens and about 70 s each at around 1,000 t/s. The rest were partial: the context was edited or compacted mid-conversation, and the cache rolled back to an earlier checkpoint (46 checkpoint rotations at `-ctxcp 4`).
+- **`--cache-ram 2048` is too small for this workload.** One prompt state is 0.9-2.1 GB at these depths. 18 states were too big to store, and 5 evictions dropped the only stored entry. In practice the RAM prompt cache holds about one conversation, or none.
+- **OOM kill at 15:20.** systemd's `MemoryMax=18G` killed the server after it had served about 3.5 h at `-np 1`.
+  - The pinned engram (about 15 GB shmem) plus anon plus a nearly full 2 GB prompt cache crossed the ceiling. This is the risk flagged in Q24.
+  - `Restart=on-failure` brought it back in about 30 s plus a 7-minute reload. The in-flight request was lost and the next one re-prefilled from cold.
+  - Proposed fix until the 80 GB RAM upgrade: `--cache-ram 1024`. That keeps all cache states smaller than the largest ones seen. After the upgrade: `--cache-ram 8192` or more, with MemoryMax raised.
+- **`-np 2` failure mode.** Covered above: two concurrent 65k requests overflowed the shared 131k pool, and opencode's retries collided again on every attempt. `-np 1` had no context errors in 263 requests at up to 113k.
+- **Vision:** images worked through opencode with no errors. On startup llama.cpp warns that Qwen-VL grounding tasks want at least N image tokens (`--image-min-tokens`). Not tuned.
+- **Thermals and power:** no 80 °C abort and no throttling events in the log. The 200 W cap is unchanged.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**

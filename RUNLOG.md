@@ -1765,3 +1765,10 @@ One load of the Q11b serve command at `-c 102400 --cache-ram 0`, then one reques
 - The image was described correctly. The 126k fill ran at 1,010 / 50.4 t/s.
 - Card 0 peaked at 15,855 MiB, since the mmproj sits on CUDA0.
 - Added `qwen4-atomic-vision.service`. It is the hosted service and the boot default. `qwen4-atomic-serve` (200k text) is disabled; the two conflict.
+
+## 2026-12-08 — Real-world hosting notes, vision service
+
+- About 5 h of real opencode use; 298 requests.
+- At `-np 1`: cache hit 92.6%, decode 58.9 t/s median (66 at under 20k, 55 at 80-113k), prefill about 1,000 t/s, max context 113k, no errors.
+- The prompt cache states (0.9-2.1 GB) outgrow `--cache-ram 2048`.
+- OOM-killed at 15:20 by `MemoryMax=18G` (engram shmem + 2 GB prompt cache); it auto-restarted. See QWEN4.md.
