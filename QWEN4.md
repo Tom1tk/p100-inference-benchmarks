@@ -378,6 +378,11 @@ These figures come from about 5 hours of real opencode use by one client over th
 - **Vision:** images worked through opencode with no errors. On startup llama.cpp warns that Qwen-VL grounding tasks want at least N image tokens (`--image-min-tokens`). Not tuned.
 - **Thermals and power:** no 80 °C abort and no throttling events in the log. The 200 W cap is unchanged.
 
+### Queued (user approved 2026-12-08; run only when the GPUs are free)
+
+- **Q26: KV q8_0** (`-ctk q8_0 -ctv q8_0`) against f16, on the vision service command. Measure decode and prefill at 16k / 64k / 120k, plus a NIAH or KLD quality check. Also measure the extra context it frees.
+- **Q27: KV q4_0**, the same protocol, after Q26. The 9070 XT track runs q4_0. Pascal dequantisation cost is unknown.
+
 ## Why the MoE is not 3-4x faster
 
 **The 27B comparison has to be like for like:**
