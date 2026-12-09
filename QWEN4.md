@@ -687,3 +687,5 @@ After the reboot:
 Back from the reboot (2026-12-09): the user asked to disable `qwen4-atomic-vision` and stay paused. It was idle; now stopped and **disabled at boot** (`qwen4-atomic-serve` also disabled). Container `free -g` still shows 24 GB total, so the LXC memory limit has not been raised yet (host-side). Re-enable with `systemctl enable --now qwen4-atomic-vision` once the checklist above is done.
 
 RAM update (user, 2026-12-09): the new 16 GB stick doesn't run alongside all the old ones, so the host is now 2x8 + 1x16 GB = 32 GB, the same total as before (4x8). Two 32 GB sticks arrive 2026-12-10 or 12-11. Those do work together, giving 8 + 16 + 32 + 32 = 88 GB on the host. Stay paused and keep the 18 GB cap until then; the post-reboot checklist above applies after that reboot.
+
+Model back up (user, 2026-12-09): `qwen4-atomic-vision` started by hand and left **disabled at boot** (user call: start it manually after each reboot from now on, `systemctl start qwen4-atomic-vision`). The 18 GB cap stays until the 2x32 GB sticks arrive.
