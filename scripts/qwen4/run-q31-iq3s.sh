@@ -7,14 +7,15 @@ set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN=/root/wisp-v552/build-p100
 Q4=/root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
-IQ3=/root/qwen4/atomic/iq3s/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf
-BASE=/root/qwen4/kld/q31-base.kld; mkdir -p /root/qwen4/kld logs/qwen4
-CSV=results/q31-kld.csv
+IQ3=${CAND:-/root/qwen4/atomic/iq3s/Qwen4-35B-A3B-Uncensored-AD-IQ3_S-00001-of-00002.gguf}  # CAND/Q/LABEL: reused by Q32 (Q4_0 experts)
+Q=${Q:-q31}; LABEL=${LABEL:-iq3s}
+BASE=/root/qwen4/kld/$Q-base.kld; mkdir -p /root/qwen4/kld logs/qwen4
+CSV=results/$Q-kld.csv
 
 ppl() {  # label model extra...
     local label=$1 model=$2; shift 2
-    local log=logs/qwen4/q31-$label.log
-    ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > logs/qwen4/q31-$label-temps.log 2>/dev/null & local mon=$!
+    local log=logs/qwen4/$Q-$label.log
+    ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > logs/qwen4/$Q-$label-temps.log 2>/dev/null & local mon=$!
     GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN/bin/llama-perplexity -m "$model" -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off \
         -f prompts/h26-100k-prompt.txt -c 512 --chunks 8 -b 512 -ub 512 -ngl 999 -fa on -sm tensor --fit off "$@" > "$log" 2>&1 & local p=$!
     ( while kill -0 $p 2>/dev/null; do   # anon RAM watchdog, 18 GB user limit
@@ -23,19 +24,19 @@ ppl() {  # label model extra...
         sleep 2; done ) &
     wait $p; local rc=$?
     kill $mon 2>/dev/null
-    echo "--- $label rc=$rc, peak $(tr '|' '\n' < logs/qwen4/q31-$label-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)C ---"
+    echo "--- $label rc=$rc, peak $(tr '|' '\n' < logs/qwen4/$Q-$label-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)C ---"
     return $rc
 }
 
 echo "label,mean_kld,p99_kld,p999_kld,same_top_pct,ppl" > "$CSV"
 ppl ref-q4km "$Q4" --kl-divergence-base "$BASE" || exit 1
-f=logs/qwen4/q31-iq3s.log
-ppl iq3s "$IQ3" --kl-divergence-base "$BASE" --kl-divergence || { echo "iq3s,FAILED,,,," >> "$CSV"; exit 1; }
+f=logs/qwen4/$Q-$LABEL.log
+ppl $LABEL "$IQ3" --kl-divergence-base "$BASE" --kl-divergence || { echo "$LABEL,FAILED,,,," >> "$CSV"; exit 1; }
 kld=$(grep -m1 'Mean    KLD:' $f | awk '{print $3}')
-printf '%s,%s,%s,%s,%s,%s\n' iq3s "$kld" "$(grep -m1 '99.0%   KLD:' $f | awk '{print $3}')" "$(grep -m1 '99.9%   KLD:' $f | awk '{print $3}')" \
+printf '%s,%s,%s,%s,%s,%s\n' $LABEL "$kld" "$(grep -m1 '99.0%   KLD:' $f | awk '{print $3}')" "$(grep -m1 '99.9%   KLD:' $f | awk '{print $3}')" \
     "$(grep -m1 'Same top p:' $f | awk '{print $4}')" "$(grep -m1 'Mean PPL(Q)' $f | awk '{print $4}')" >> "$CSV"
 rm -f "$BASE"
 column -s, -t "$CSV"
 awk -v k="$kld" 'BEGIN{exit !(k>0.25)}' && { echo "GATE: mean KLD $kld > 0.25, speed arm skipped"; exit 0; }
 
-BIN=$BIN/bin/llama-server TAG=v552-iq3s M=$IQ3 ./scripts/qwen4/run-q28-v552.sh
+BIN=$BIN/bin/llama-server TAG=v552-$LABEL M=$IQ3 ./scripts/qwen4/run-q28-v552.sh
