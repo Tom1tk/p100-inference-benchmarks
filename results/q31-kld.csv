@@ -1,0 +1,2 @@
+label,mean_kld,p99_kld,p999_kld,same_top_pct,ppl
+iq3s,0.055324,0.707871,2.465133,93.824,2.259752

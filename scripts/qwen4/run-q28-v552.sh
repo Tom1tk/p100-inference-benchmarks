@@ -6,7 +6,7 @@
 set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN=${BIN:?}; TAG=${TAG:?}
-M=/root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf
+M=${M:-/root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf}  # M: model override (Q31 IQ3_S, 2026-12-09)
 C=131072; L=logs/qwen4/q28-$TAG; CSV=results/q28-$TAG.csv
 DEPTHS=${DEPTHS:-"16000 96000"}
 

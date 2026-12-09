@@ -558,3 +558,22 @@ Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
 
 Unsloth `UD-Q4_K_XL` (shard 1) and its `engram-IQ4_NL` shard deleted (user call: abliterated models only).
 `scripts/qwen4/run-q21-kld.sh` used them as its reference, so Q21 can't be re-run as written. Disk free went from 13 GB to 46 GB.
+AtomicChat edit version: production is the scale-1.8 edit (Q4_K_M sha 3081f7, 12-04 upload; repo-root quants are the same weights, PLE split into shard 2 on 12-08, headers verified). The `recompute-20261205/` scale-1.5 build is a separate model. User call 2026-12-09: stay on 1.8 until further notice.
+
+## Q31: AD-IQ3_S vs AD-Q4_K_M (2026-12-09)
+
+Both scale-1.8 edit, wisp v5.52, serve command, f16 KV. IQ3_S = repo-root shards (sha 01b51176 / 49b857ad). Driver `scripts/qwen4/run-q31-iq3s.sh`.
+Control: banked `results/q28-v552.csv` (Q4_K_M, same command; not re-taken).
+
+KLD vs Q4_K_M logits (8x512, relative only; Unsloth reference deleted): mean **0.055**, p99 0.71, same top 93.8 %, PPL ratio 1.033 ± 0.009. Gate (> 0.25) passed.
+
+| | Q4_K_M | IQ3_S | Δ |
+|---|---|---|---|
+| decode 16k (t/s, reps 2-3) | 72.15 | 65.20 | −9.6 % |
+| decode 96k | 55.28 | 51.45 | −6.9 % |
+| prefill 16k / 96k (t/s) | 1132.9 / 1062.4 | 1157.6 / 1068.7 | +2.2 % / +0.6 % |
+| VRAM after 96k fill (MiB, card 0/1) | 15,615 / 14,389 | 13,213 / 11,987 | −2.4 GB per card |
+| anon+shmem after 16k / 96k fill (GB) | 16.4 / 17.5 | 13.9 / 15.0 | −2.5 GB |
+
+The 96k run completed all 3 reps (the Q4_K_M run lost rep 3 to the 17.5 GB RAM watchdog). Image and summary replies are coherent and match Q4_K_M in content. Peak 66 °C.
+Verdict: no switch. Q4_K_M stays the serve model, as it is ~7-10 % faster at decode with less quant loss. IQ3_S is the fallback if the 18 GB RAM cap bites in serve (sampler peak 18.01 GB on 2026-12-09 11:17). Files kept in `/root/qwen4/atomic/iq3s/` until the user decides.
