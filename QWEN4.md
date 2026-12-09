@@ -390,8 +390,8 @@ One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on
 | Q26 | KV q8_0 (`-ctk q8_0 -ctv q8_0`) | KV is ~20 of 25 KiB/token: frees VRAM (more ctx with vision) and shrinks `--cache-ram` states | decode loss < 3 %, KLD small, depth fills coherent |
 | ~~Q27~~ | KV q4_0 (parked after Q26) | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
 | Q28 ✅ | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
-| Q29 | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
-| Q30 | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
+| ~~Q29~~ parked | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
+| ~~Q30~~ parked | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
 | later | `--cache-ram`/MemoryMax up after the 80 GB RAM; 220 W after the plug-meter check | Cache cut is the biggest real-world loss | user call |
 
 Build constraint: the host has 24 GB and the service holds ~16.8 GB, so v5.52 builds only with the service stopped (`-j4`) or `-j2`.
@@ -434,6 +434,15 @@ Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26
 - **RAM:** the v5.52 arm hit the 17.5 GB anon watchdog on its third 96k rep (17,568 MB); v5.51 peaked at 17.5 too. Same
   footprint; the 96k fill sits right at the ceiling with mmproj + 1 GB cache.
 - **Adopted:** both service units now run `/root/wisp-v552/build-p100/bin/llama-server`; the v5.51 build stays as rollback.
+
+### Q29 / Q30 parked by rule zero (2026-12-09)
+
+- **Q29 MTP on v5.52:** the fork's own numbers put v5.51 MTP at -10..18 % vs no MTP and v5.52 MTP at +12.7 % vs v5.51 MTP,
+  i.e. 0.92..1.01x of no-MTP at best. Neither outcome would change the serve command. Revisit when the fork reports MTP
+  beating no-MTP on Qwen4.
+- **Q30 `GGML_CUDA_AR_WIRE_MIN=0`:** per the fork (SETTINGS.md), it only helps MTP verify-width reductions (82 KB). Without
+  MTP the one-token reductions are ~8 KB (latency-bound, not bytes), and prefill reductions above 1 MiB already take the fp16
+  wire by default. Moot unless Q29 reopens.
 
 ## Why the MoE is not 3-4x faster
 
