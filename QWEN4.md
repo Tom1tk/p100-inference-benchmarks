@@ -1,46 +1,57 @@
 # Qwen4-35B-A3B
 
-A third experiment beside the Qwen3.8-27B objective and the Gemma 4 track: run the new Qwen4-35B-A3B MoE over both
-P100s and find the fastest serve command. Opened 2026-12-04 (user call). Both cards were freed for it:
-`gemma-chat.service` is stopped and disabled.
+## Summary
+
+**What this is.** A track beside the Qwen3.8-27B objective and the Gemma 4 track (user call, 2026-12-04): serve the
+Qwen4-35B-A3B MoE over both P100s with the fastest command that holds quality. Since Q21 the model is the AtomicChat
+Uncensored edit (scale 1.8; user call 2026-12-09: stay on 1.8 until further notice).
+
+**Inference engine:** [wispoffates/llama.cpp](https://github.com/wispoffates/llama.cpp) tag `p100-series-v5.52`
+(02a6b0d04), built at `/root/wisp-v552/build-p100` (Q28). v5.51 at `/root/wisp-llama.cpp-p100` is the rollback.
+Tensor split with the fork's in-kernel P2P AllReduce, no MTP.
+
+**Current serve config** (`qwen4-atomic-vision.service`, enabled at boot, :8080):
+
+```
+GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
+/root/wisp-v552/build-p100/bin/llama-server \
+  -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
+  -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
+  -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
+  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 1024 \
+  --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
+  --jinja --host 0.0.0.0 --port 8080
+```
+
+- systemd: `MemoryMax=18G`, `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
+- `qwen4-atomic-serve.service` (text only, `-c 204800`, Q24) is the disabled alternative; the two conflict.
+- Performance (Q28): decode 72.2 t/s at 16k, 55.3 at 96k; prefill 1,133 / 1,062 t/s. Real-use hit rate about 93%.
+- VRAM after a 96k fill: 15.6 / 14.4 GB per card. RAM (anon + shmem): about 17.5 GB at 96k, right at the ceiling.
+
+**Open items:**
+- Q32 (in progress): Q4_0 routed experts for the fork's Pascal fp16 matvec path, from the AtomicChat Q8_0 plus an imatrix.
+- RAM upgrade: then raise `--cache-ram` and `MemoryMax` (one prompt state is 0.9-2.1 GB; hosting notes, Q16).
+- 220 W, after the user's plug-meter check.
+- Watch upstream #28734 / ik_llama #2738 / 2x4ever #8 (sparse QSA), the only lever on depth decay.
+
+## Rules for this track
 
 Runs are numbered **Q1, Q2, ...** so they never collide with the H-series or G-series. The standing rules all apply:
-rule zero, 200 W cap, 80 °C abort, at least 3 reps per arm. Two rules are specific to this track (user calls,
-2026-12-04):
-- **No disk placement.** The drives are slow HDDs. No `--lazy-mode on/auto`, no mmap page cache that can fall back to
-  disk mid-run. Weights and the engram go in VRAM or pinned RAM: `--load-mode none --lazy-mode off`.
-- **RAM ceiling for model loads: 16 GB anon** since 2026-12-05. It was 14 GB through Q14b, when the drivers killed the
-  server at 13.5 GB. From Q15 on they kill it at 15.5 GB.
+rule zero, 200 W cap, 80 °C abort, at least 3 reps per arm, one lever per run. Specific to this track:
+- **No disk placement** (user, 2026-12-04). The drives are slow HDDs. No `--lazy-mode on/auto`, no mmap page cache
+  that can fall back to disk mid-run. Weights and the engram go in VRAM or pinned RAM: `--load-mode none --lazy-mode off`.
+- **RAM ceiling for model loads: 18 GB, anon + shmem** (the pinned engram shows as shmem). Watchdogs kill at 17.5 GB.
+  History: 14 GB through Q14b, 16 GB from Q15 (2026-12-05), 18 GB from Q21 (2026-12-07); 20 GB tried and reverted
+  on 2026-12-08 (host swapped).
+- `gemma-chat.service` was stopped and disabled to free both cards (2026-12-04).
 
-## Result
+## Journal
 
-```
-/root/junk-llama.cpp-p100/build-p100/bin/llama-server \
-  -m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf -ot per_layer_token_embd=CPU \
-  --load-mode none --lazy-mode off -ngl 999 -fa on -ub 1024 -b 2048 \
-  --spec-type draft-mtp --spec-draft-n-max 2 --jinja
-```
+Oldest first. Each entry is as written at the time; later entries supersede earlier ones.
 
-**70.5 t/s decode and 560 t/s prefill at 16k**, versus 43.2 / 459 t/s on stock mainline. VRAM is 11.9 + 13.6 GB and
-anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s, fork plus drafter).
+### Model and files (2026-12-04)
 
-**Quality gate passed (Q12, 2026-12-05).** Against stock mainline, the fork's KLD is 0.010 on the prefill path and
-0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
-within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
-
-**Serve command for real work (Q15, 2026-12-05):** the command above plus
-`-c 102400 -np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048`. That needs the 16 GB RAM ceiling: RAM peaks at about
-14.1 GB. Two unrelated requests back to back still push the session out of its slot, but it comes back from the RAM
-cache in 0.28 s. The cache covers sessions up to about 55k tokens; a longer one re-prefills after an eviction. Without
-the 16 GB ceiling, Q14b's version (`--cache-ram 0` in place of `--cache-ram 2048`) is the fallback. Prompt reuse keeps working inside the 14 GB RAM ceiling. A
-turn after a 31k-token prompt takes 0.23-0.30 s, against 54-62 s cold, and this holds after unrelated requests too.
-RAM levels off at 12.96 GB. See Q14 below.
-
-**100k works (Q13, 2026-12-05).** The same command with `-c 102400 --cache-ram 0`. At a 96k prompt it gives 33.4
-t/s decode and 437 t/s prefill, against 20.0 / 207 t/s for the 27B at 100k (`h26-100k-mtp-kvq8`). Time to first token
-is 3.7 minutes, against 7.7 minutes for the 27B. VRAM is 13.2 + 15.4 GB, so card 1 has less than 1 GB to spare.
-
-## Model and files
+*Unsloth files below were deleted on 2026-12-09 (see Housekeeping); production moved to AtomicChat in Q21.*
 
 **Architecture:**
 - 40 layers in 10 blocks: 3 Gated DeltaNet layers plus 1 Qwen Sparse Attention (QSA) layer with an indexer. The
@@ -62,7 +73,7 @@ sha256-verified against the HF API):
 **Downloads:** `hf download` with several globs stalled, so I used aria2c (`-x 16 -s 16 -c`).
 **Deleted after testing:** UD-Q3_K_XL, UD-IQ4_XS and lmstudio Q4_K_M.
 
-## Engram placement
+### Engram placement (2026-12-04)
 
 **The engram can't go on the GPU.** It is one 11.5 GB tensor, which can't be split across two 16 GB cards next to the
 core weights.
@@ -73,7 +84,44 @@ It stays in host RAM. On mainline, `--ple` places it on the CPU; on the fork, us
 decode fell to 1-5 t/s. Pinned with `--load-mode none --lazy-mode off`, it costs about 12.3 GB of anon RAM and
 nothing per token. It adds only 3 graph splits per token, since it is one row lookup per token.
 
-## Runs
+### Research notes (2026-12-04)
+
+- **2xP100, Qwen3.6-35B-A3B UD-Q4_K_XL, `-sm layer`: 91-95 t/s**
+  ([Strata #3294](https://github.com/Niko1221/Strata/issues/3294)). That model has no engram or QSA indexer, so it
+  runs fewer ops per token.
+- **1xP100 Qwen4 on the junkgpulab base** ([bRadfordd](https://huggingface.co/bRadfordd/qwen4-35b-a3b-p100)):
+  - 33 t/s with `--n-cpu-moe 12`.
+  - `-ub 1024` gave a big prefill gain; we confirmed it (Q7).
+  - It reported flash attention as a decode disaster and MTP as -44%. Both are contradicted here (Q8, Q5, Q11b).
+- **7900 XTX on mainline: Qwen4 about 35 t/s, against 50-60 for the 27B**
+  ([HN](https://news.ycombinator.com/item?id=50755448)). Same pattern as ours.
+- **Engram placement** (same HN thread): 79 vs 81 t/s with the table on disk vs in RAM, on NVMe. That doesn't apply
+  to our HDDs (see above).
+- **[freshie77](https://github.com/freshie77/p100-llama-cpp):** `-sm layer` beats `-sm tensor` on A3B (50 vs 21 t/s),
+  and CUDA graphs measured -1.4% on the 27B.
+
+### The junkgpulab fork (2026-12-04; superseded by wisp in Q17-Q20)
+
+[junkgpulab/llama.cpp-p100](https://github.com/junkgpulab/llama.cpp-p100), branch `p100` at c89a8dc. It is upstream
+6050b467c (2026-10-25) plus Kmic-68's sm_60 kernels: matvec, fold-GEMM prefill, Pascal flash attention, and
+delta-net, recurrent and norm kernels. It already has the `qwen4exp` arch with QSA and the engram.
+
+Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
+- `patches/junk-p100-qwen4-tokenizer.patch`: the 5-line `qwen4` pre-tokenizer entry copied from mainline
+  (`LLAMA_VOCAB_PRE_TYPE_QWEN35`, `ignore_merges = true`). Without it, the fork can't read Qwen4's tokenizer type.
+- Built with `-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF`. The "latest" web UI it downloads doesn't match this
+  older server, and the build fails.
+- **No `--ple`:** the engram is found through the split-2 symlink and placed with `-ot per_layer_token_embd=CPU`.
+
+**Gaps:**
+- It is about 1,000 commits behind mainline, so later Qwen4 fixes may be missing.
+- Upstream [#28734](https://github.com/ggml-org/llama.cpp/issues/28734): `qwen4exp` top-k attention ships as a dense
+  mask, so decode slows linearly with context. Expect this to hurt at 100k.
+
+**freshie77/p100-llama-cpp was considered:** a patch set from 2026-10-16. Its tree has almost none of the Qwen4 code
+(7 matches for kpool/engram in `qwen4exp.cpp` against 85 in mainline), so it wasn't built.
+
+### Q1-Q11b: first sweep (2026-12-04)
 
 16k context, prompt `prompts/h11-depth-prompt.txt` (first 2,500 chars, 887 tokens), 200 tokens out, temp 0, thinking
 off, both cards, `-sm layer` (default), 200 W. The first rep of each arm is a warm-up and is excluded. Driver:
@@ -96,6 +144,33 @@ Stock mainline is ggml-org a4e5552d, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITEC
 | Q11 | `main-ub1024-mtp2-16k` | mainline | Q7 plus MTP depth 2 | 514 | 58.2 | Control for Q11b, acceptance 0.74 |
 | Q11b | `junk-ub1024-mtp2-16k` | fork | Q10 plus MTP depth 2 | 560 | **70.5** | **Adopted**, +21% over Q11, acceptance 0.74 |
 
+**Q4, the homogeneous-quant theory (H62 analogue).** On the dense 27B, a plain Q4_K_M was 5-6.5% faster per step
+than UD. On this MoE it is no faster.
+
+The lmstudio file embeds a 14.1 GB Q5_0 engram, which would break the RAM ceiling. So the arm loaded our IQ4_NL engram
+through `--ple`; mainline lets a one-tensor engram file replace the built-in table. RAM stayed at 12.3 GB, which
+confirms the swap. No KLD check was run, because a quant with no speed gain can't win.
+
+### Why the MoE is not 3-4x faster (2026-12-04)
+
+**The 27B comparison has to be like for like:**
+
+| | 27B dense | Qwen4-35B-A3B |
+|---|---|---|
+| Stock llama.cpp, no drafting | 28.7 t/s | 43.2 t/s |
+| Best | 47.5 t/s (our fork plus drafter) | 70.5 t/s (junkgpulab fork plus MTP) |
+
+**Decode profile (nsys).** One 300-token decode on mainline, Q3 config: `scripts/qwen4/profile-decode.sh`, summaries in
+`logs/qwen4/p_*.csv`.
+- **About 2,600 kernels per token, averaging 9.5 µs each.** 81% of them run under 10 µs. Each token runs routing over
+  256 experts, delta-net, the QSA indexer and the engram, across 40 layers. On Pascal that per-kernel fixed cost
+  dominates, not the weight bytes, which is why quant type made no difference in Q1-Q4.
+- **Mainline turns CUDA graphs off below Volta** (`ggml-cuda.cu`, `ggml_cuda_graph_set_enabled`). In this run that was
+  800k `cudaLaunchKernel` calls taking 4.5 s, plus about 40 `cudaStreamSynchronize` per token. Forcing graphs on did
+  not help (Q9).
+- **The largest single kernel is the Q6_K output head:** the 248k-row vocab projection, 0.42 GB, about 2.1 ms per
+  token or 8% of the step.
+
 ### Q12: KLD gate for the fork (2026-12-05)
 
 The reference is stock mainline running the same UD-Q4_K_XL weights at ub 512. Each arm is 8x512 tokens of
@@ -110,13 +185,6 @@ MTP plays no part here, because it can't change the target model's logits.
 **Pass.** Both arms are below the yardstick, which is H30 `q5-fp16`: 0.018 for fp16 arithmetic alone, accepted on the
 27B. They are also far below the 27B quant step, 0.06. The mainline reference PPL is 2.254 ± 0.095. Peak temperature
 was 55 °C.
-
-**Q4, the homogeneous-quant theory (H62 analogue).** On the dense 27B, a plain Q4_K_M was 5-6.5% faster per step
-than UD. On this MoE it is no faster.
-
-The lmstudio file embeds a 14.1 GB Q5_0 engram, which would break the RAM ceiling. So the arm loaded our IQ4_NL engram
-through `--ple`; mainline lets a one-tensor engram file replace the built-in table. RAM stayed at 12.3 GB, which
-confirms the swap. No KLD check was run, because a quant with no speed gain can't win.
 
 ### Q13: depth sweep (2026-12-05)
 
@@ -210,7 +278,37 @@ the second one. Driver: `scripts/qwen4/run-q15-cache.sh`. Data: `results/q15-cac
   for not much gain. A 96k session would need about 3.5 GB, which doesn't fit under 16 GB in any case.
 - Peak temperature was 60 °C.
 
-### Q16: real opencode session (Phase 5 web bench), 2026-12-05
+### Status after Q15 (2026-12-05; superseded)
+
+Best command at this point: the junkgpulab fork plus MTP on Unsloth UD-Q4_K_XL.
+
+```
+/root/junk-llama.cpp-p100/build-p100/bin/llama-server \
+  -m /root/qwen4/Qwen4-35B-A3B-UD-Q4_K_XL-00001-of-00002.gguf -ot per_layer_token_embd=CPU \
+  --load-mode none --lazy-mode off -ngl 999 -fa on -ub 1024 -b 2048 \
+  --spec-type draft-mtp --spec-draft-n-max 2 --jinja
+```
+
+**70.5 t/s decode and 560 t/s prefill at 16k**, versus 43.2 / 459 t/s on stock mainline. VRAM is 11.9 + 13.6 GB and
+anon RAM 12.6 GB. That is about 48% faster than the 27B's best decode (47.5 t/s, fork plus drafter).
+
+**Quality gate passed (Q12, 2026-12-05).** Against stock mainline, the fork's KLD is 0.010 on the prefill path and
+0.012 on the decode path, under the 0.018 that fp16 arithmetic alone cost the 27B (H30). Perplexity is unchanged
+within noise. Its greedy text still drifts from mainline after about 90 words, but that is ordinary fp16 reordering.
+
+**Serve command for real work (Q15, 2026-12-05):** the command above plus
+`-c 102400 -np 2 -kvu -ctxcp 4 -sps 0.9 --cache-ram 2048`. That needs the 16 GB RAM ceiling: RAM peaks at about
+14.1 GB. Two unrelated requests back to back still push the session out of its slot, but it comes back from the RAM
+cache in 0.28 s. The cache covers sessions up to about 55k tokens; a longer one re-prefills after an eviction. Without
+the 16 GB ceiling, Q14b's version (`--cache-ram 0` in place of `--cache-ram 2048`) is the fallback. Prompt reuse keeps working inside the 14 GB RAM ceiling. A
+turn after a 31k-token prompt takes 0.23-0.30 s, against 54-62 s cold, and this holds after unrelated requests too.
+RAM levels off at 12.96 GB. See Q14 below.
+
+**100k works (Q13, 2026-12-05).** The same command with `-c 102400 --cache-ram 0`. At a 96k prompt it gives 33.4
+t/s decode and 437 t/s prefill, against 20.0 / 207 t/s for the 27B at 100k (`h26-100k-mtp-kvq8`). Time to first token
+is 3.7 minutes, against 7.7 minutes for the 27B. VRAM is 13.2 + 15.4 GB, so card 1 has less than 1 GB to spare.
+
+### Q16: real opencode session (Phase 5 web bench) (2026-12-05)
 
 The three-stage opencode v2 web build from [WEB_BENCH.md](WEB_BENCH.md), using the Q15 serve command with `CTX=102400`, index 2, site on :4002.
 Run with `CTX=102400 ./scripts/run-web-bench.sh junk <gguf> layer p5-qwen4-junk 2 <Q15 flags>`. The script gained a `junk` engine entry and a 15.5 GB anon RAM watchdog.
@@ -234,7 +332,21 @@ Run with `CTX=102400 ./scripts/run-web-bench.sh junk <gguf> layer p5-qwen4-junk 
   RAM cache, so it was dropped. The reason the prefix diverged isn't confirmed; the likeliest cause is opencode rewriting the history of the long turn,
   for example by dropping its reasoning. The only other miss was the 6.8k first request (11 s).
 
-### Q17: wispoffates p100-series v5.51, 2026-12-07
+### Research notes (2026-12-07)
+
+- **[wispoffates/llama.cpp `p100-series`](https://github.com/wispoffates/llama.cpp) v5.50/v5.51 (2026-12-04/05) adds Qwen4** on upstream `59b716523`. It was measured on 2xP100 at 150 W with `-sm tensor`, `GGML_CUDA_P2P=1` and no MTP, against stock master:
+  - UD-Q4_K_XL served decode 43.5 -> 63.2 (v5.50) -> **70.8-71.6 t/s** (v5.51: three hyper-connection fusions, -24% kernel launches).
+  - A 20K-token prompt: prefill 654 -> **799 t/s**, decode at that depth 42.5 -> 58.4 (v5.51 adds about +6% at 16K).
+  - Ours at 16k (Q11b/Q13): 70.5 t/s short-context decode, 53.5 decode and 560-608 prefill after a 16k prompt.
+  - It also ships P100 GDN fusions, sparse QSA attention in the tile FA kernel, and an in-kernel P2P AllReduce tensor-split engine (it beats layer split there: qwen36 A3B 93 vs 64 t/s).
+  - **MTP costs this fork 10-18%** at about 45% acceptance; their recommendation is to serve without it.
+  - Their PLE table is read through the page cache, which is ruled out here (HDDs). We'd keep `-ot per_layer_token_embd=CPU --load-mode none`, and need `--fit off` or `-ot` is ignored (upstream #33908).
+- **Our P2P works:** `nvidia-smi topo -p2p r` reports OK between the two cards (PHB).
+- **[llama.cpp #33945](https://github.com/ggml-org/llama.cpp/issues/33945)** (closed 2026-12-07): Qwen4 decode of about 12 t/s at depth turned out to be the PLE table mmapped from an HDD; the SSD gave 4-5x. This confirms the no-disk rule. Upstream sparse FA for q8_0 K/V (#33682) gave nothing there.
+- **[qr0n #2](https://github.com/qr0n/p100-llama-cpp/issues/2)**: on 4xP100 with a Qwen3.6 A3B, MTP cost about 20% at 0.86 acceptance on a fast fork. Same pattern as wispoffates.
+- Unchecked leads: [ik_llama.cpp #2738](https://github.com/ikawrakow/ik_llama.cpp/pull/2738) (CUDA sparse FA for QSA prefill) and [2x4ever #8](https://github.com/2x4ever/llama.cpp/pull/8) (native QSA kernels plus an incremental indexer cache).
+
+### Q17: wispoffates p100-series v5.51 (2026-12-07)
 
 The fork from the 2026-12-07 research notes: [wispoffates/llama.cpp](https://github.com/wispoffates/llama.cpp), tag `p100-series-v5.51` (`cce344b`, upstream `59b716523`).
 Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHITECTURES=60` with CUDA 12.0 and -j4.
@@ -282,7 +394,7 @@ Cloned to `/root/wisp-llama.cpp-p100`, built `-DGGML_CUDA=ON -DCMAKE_CUDA_ARCHIT
 - VRAM is 14.4 GB on each card, evenly split. Host anon RAM peaked at 14.8 GB at 96k, under the 15.5 GB watchdog but with little room to spare. Peak temperature was 65 °C.
 - **Candidate serve command:** the wisp fork with the Q19 flags. The next step is a Q16-style web bench on it, which needs the user's go-ahead.
 
-### Q20: real opencode session on the wisp fork (Phase 5 web bench), 2026-12-07
+### Q20: real opencode session on the wisp fork (Phase 5 web bench) (2026-12-07)
 
 `GGML_CUDA_P2P=1 CTX=102400 ./scripts/run-web-bench.sh wisp <gguf> tensor p5-qwen4-wisp 3 <Q19 flags>` (the script gained a `wisp` engine). This was the first run on the opencode background service, so it could be watched live. A mock diff showed the prompt is the same as Q16's.
 
@@ -415,23 +527,6 @@ Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26
 - **Q27 (q4_0):** first parked, then run at the user's request: same loss as q8_0 (below). Controls are single-rep f16 (Q22/Q25), but the gap
   is 2-4x the rig's ~1-2 % run-to-run noise.
 
-### Q26b: KV quant re-run on wisp v5.52, the production build (user, 2026-12-09): REJECTED
-
-Supersedes the v5.51 numbers in Q26/Q27 below. `scripts/qwen4/run-q28-v552.sh` with `EXTRA="-ctk $kv -ctv $kv"`,
-`results/q28-v552{,-q8_0,-q4_0}.csv`. Service flags (`-np 1 --cache-ram 1024`), 3 reps per depth (f16 96k: 2).
-
-| | f16 | q8_0 | q4_0 |
-|---|---|---|---|
-| decode 16k, t/s | 72.15 | 65.73 (-8.9 %) | 65.30 (-9.5 %) |
-| decode 96k, t/s | 55.28 | 45.07 (-18.5 %) | 44.59 (-19.3 %) |
-| prefill 16k / 96k, t/s | 1133 / 1062 | 1143 / 1061 | 1149 / 1060 |
-| VRAM after 96k fill, MiB (card 0 / 1) | 15,615 / 14,389 | 14,999 / 13,773 | 14,519 / 13,293 |
-
-- **Same verdict as on v5.51:** q8_0 and q4_0 cost the same (~9 % at 16k, ~19 % at 96k), so the loss is the quantised-KV
-  FA path on sm_60, not the dequant width. v5.52 narrows the 96k loss slightly (-21 % on v5.51).
-- **VRAM freed:** q8_0 ~0.6 GB/card, q4_0 ~1.1 GB/card at a 96k fill. Prefill is unaffected.
-- f16 stays. Reopen only if a fork ships a Pascal-tuned quantised-KV FA kernel.
-
 ### Q27: KV q4_0, run anyway for the numbers (user, 2026-12-09): REJECTED
 
 `results/q26-kvq4_0.csv`, same driver and v5.51 build as Q26 (`KV=q4_0 DEPTHS="16000 96000" ABORT_TPS=0`). f16 column is the
@@ -467,6 +562,23 @@ Q28 v5.51 arm (same build, back to back the same day).
   footprint; the 96k fill sits right at the ceiling with mmproj + 1 GB cache.
 - **Adopted:** both service units now run `/root/wisp-v552/build-p100/bin/llama-server`; the v5.51 build stays as rollback.
 
+### Q26b: KV quant re-run on wisp v5.52, the production build (user, 2026-12-09): REJECTED
+
+Supersedes the v5.51 numbers in Q26/Q27 above. `scripts/qwen4/run-q28-v552.sh` with `EXTRA="-ctk $kv -ctv $kv"`,
+`results/q28-v552{,-q8_0,-q4_0}.csv`. Service flags (`-np 1 --cache-ram 1024`), 3 reps per depth (f16 96k: 2).
+
+| | f16 | q8_0 | q4_0 |
+|---|---|---|---|
+| decode 16k, t/s | 72.15 | 65.73 (-8.9 %) | 65.30 (-9.5 %) |
+| decode 96k, t/s | 55.28 | 45.07 (-18.5 %) | 44.59 (-19.3 %) |
+| prefill 16k / 96k, t/s | 1133 / 1062 | 1143 / 1061 | 1149 / 1060 |
+| VRAM after 96k fill, MiB (card 0 / 1) | 15,615 / 14,389 | 14,999 / 13,773 | 14,519 / 13,293 |
+
+- **Same verdict as on v5.51:** q8_0 and q4_0 cost the same (~9 % at 16k, ~19 % at 96k), so the loss is the quantised-KV
+  FA path on sm_60, not the dequant width. v5.52 narrows the 96k loss slightly (-21 % on v5.51).
+- **VRAM freed:** q8_0 ~0.6 GB/card, q4_0 ~1.1 GB/card at a 96k fill. Prefill is unaffected.
+- f16 stays. Reopen only if a fork ships a Pascal-tuned quantised-KV FA kernel.
+
 ### Q29 / Q30 parked by rule zero (2026-12-09)
 
 - **Q29 MTP on v5.52:** the fork's own numbers put v5.51 MTP at -10..18 % vs no MTP and v5.52 MTP at +12.7 % vs v5.51 MTP,
@@ -476,91 +588,13 @@ Q28 v5.51 arm (same build, back to back the same day).
   MTP the one-token reductions are ~8 KB (latency-bound, not bytes), and prefill reductions above 1 MiB already take the fp16
   wire by default. Moot unless Q29 reopens.
 
-## Why the MoE is not 3-4x faster
-
-**The 27B comparison has to be like for like:**
-
-| | 27B dense | Qwen4-35B-A3B |
-|---|---|---|
-| Stock llama.cpp, no drafting | 28.7 t/s | 43.2 t/s |
-| Best | 47.5 t/s (our fork plus drafter) | 70.5 t/s (junkgpulab fork plus MTP) |
-
-**Decode profile (nsys).** One 300-token decode on mainline, Q3 config: `scripts/qwen4/profile-decode.sh`, summaries in
-`logs/qwen4/p_*.csv`.
-- **About 2,600 kernels per token, averaging 9.5 µs each.** 81% of them run under 10 µs. Each token runs routing over
-  256 experts, delta-net, the QSA indexer and the engram, across 40 layers. On Pascal that per-kernel fixed cost
-  dominates, not the weight bytes, which is why quant type made no difference in Q1-Q4.
-- **Mainline turns CUDA graphs off below Volta** (`ggml-cuda.cu`, `ggml_cuda_graph_set_enabled`). In this run that was
-  800k `cudaLaunchKernel` calls taking 4.5 s, plus about 40 `cudaStreamSynchronize` per token. Forcing graphs on did
-  not help (Q9).
-- **The largest single kernel is the Q6_K output head:** the 248k-row vocab projection, 0.42 GB, about 2.1 ms per
-  token or 8% of the step.
-
-## The fork
-
-[junkgpulab/llama.cpp-p100](https://github.com/junkgpulab/llama.cpp-p100), branch `p100` at c89a8dc. It is upstream
-6050b467c (2026-10-25) plus Kmic-68's sm_60 kernels: matvec, fold-GEMM prefill, Pascal flash attention, and
-delta-net, recurrent and norm kernels. It already has the `qwen4exp` arch with QSA and the engram.
-
-Clone at `/root/junk-llama.cpp-p100`, with push disabled. **Local changes:**
-- `patches/junk-p100-qwen4-tokenizer.patch`: the 5-line `qwen4` pre-tokenizer entry copied from mainline
-  (`LLAMA_VOCAB_PRE_TYPE_QWEN35`, `ignore_merges = true`). Without it, the fork can't read Qwen4's tokenizer type.
-- Built with `-DLLAMA_BUILD_UI=OFF -DLLAMA_USE_PREBUILT_UI=OFF`. The "latest" web UI it downloads doesn't match this
-  older server, and the build fails.
-- **No `--ple`:** the engram is found through the split-2 symlink and placed with `-ot per_layer_token_embd=CPU`.
-
-**Gaps:**
-- It is about 1,000 commits behind mainline, so later Qwen4 fixes may be missing.
-- Upstream [#28734](https://github.com/ggml-org/llama.cpp/issues/28734): `qwen4exp` top-k attention ships as a dense
-  mask, so decode slows linearly with context. Expect this to hurt at 100k.
-
-**freshie77/p100-llama-cpp was considered:** a patch set from 2026-10-16. Its tree has almost none of the Qwen4 code
-(7 matches for kpool/engram in `qwen4exp.cpp` against 85 in mainline), so it wasn't built.
-
-## Research notes (2026-12-04)
-
-- **2xP100, Qwen3.6-35B-A3B UD-Q4_K_XL, `-sm layer`: 91-95 t/s**
-  ([Strata #3294](https://github.com/Niko1221/Strata/issues/3294)). That model has no engram or QSA indexer, so it
-  runs fewer ops per token.
-- **1xP100 Qwen4 on the junkgpulab base** ([bRadfordd](https://huggingface.co/bRadfordd/qwen4-35b-a3b-p100)):
-  - 33 t/s with `--n-cpu-moe 12`.
-  - `-ub 1024` gave a big prefill gain; we confirmed it (Q7).
-  - It reported flash attention as a decode disaster and MTP as -44%. Both are contradicted here (Q8, Q5, Q11b).
-- **7900 XTX on mainline: Qwen4 about 35 t/s, against 50-60 for the 27B**
-  ([HN](https://news.ycombinator.com/item?id=50755448)). Same pattern as ours.
-- **Engram placement** (same HN thread): 79 vs 81 t/s with the table on disk vs in RAM, on NVMe. That doesn't apply
-  to our HDDs (see above).
-- **[freshie77](https://github.com/freshie77/p100-llama-cpp):** `-sm layer` beats `-sm tensor` on A3B (50 vs 21 t/s),
-  and CUDA graphs measured -1.4% on the 27B.
-
-## Research notes (2026-12-07)
-
-- **[wispoffates/llama.cpp `p100-series`](https://github.com/wispoffates/llama.cpp) v5.50/v5.51 (2026-12-04/05) adds Qwen4** on upstream `59b716523`. It was measured on 2xP100 at 150 W with `-sm tensor`, `GGML_CUDA_P2P=1` and no MTP, against stock master:
-  - UD-Q4_K_XL served decode 43.5 -> 63.2 (v5.50) -> **70.8-71.6 t/s** (v5.51: three hyper-connection fusions, -24% kernel launches).
-  - A 20K-token prompt: prefill 654 -> **799 t/s**, decode at that depth 42.5 -> 58.4 (v5.51 adds about +6% at 16K).
-  - Ours at 16k (Q11b/Q13): 70.5 t/s short-context decode, 53.5 decode and 560-608 prefill after a 16k prompt.
-  - It also ships P100 GDN fusions, sparse QSA attention in the tile FA kernel, and an in-kernel P2P AllReduce tensor-split engine (it beats layer split there: qwen36 A3B 93 vs 64 t/s).
-  - **MTP costs this fork 10-18%** at about 45% acceptance; their recommendation is to serve without it.
-  - Their PLE table is read through the page cache, which is ruled out here (HDDs). We'd keep `-ot per_layer_token_embd=CPU --load-mode none`, and need `--fit off` or `-ot` is ignored (upstream #33908).
-- **Our P2P works:** `nvidia-smi topo -p2p r` reports OK between the two cards (PHB).
-- **[llama.cpp #33945](https://github.com/ggml-org/llama.cpp/issues/33945)** (closed 2026-12-07): Qwen4 decode of about 12 t/s at depth turned out to be the PLE table mmapped from an HDD; the SSD gave 4-5x. This confirms the no-disk rule. Upstream sparse FA for q8_0 K/V (#33682) gave nothing there.
-- **[qr0n #2](https://github.com/qr0n/p100-llama-cpp/issues/2)**: on 4xP100 with a Qwen3.6 A3B, MTP cost about 20% at 0.86 acceptance on a fast fork. Same pattern as wispoffates.
-- Unchecked leads: [ik_llama.cpp #2738](https://github.com/ikawrakow/ik_llama.cpp/pull/2738) (CUDA sparse FA for QSA prefill) and [2x4ever #8](https://github.com/2x4ever/llama.cpp/pull/8) (native QSA kernels plus an incremental indexer cache).
-
-## Next
-
-- **Web bench on the wisp serve command (Q19 flags)**: awaiting user go-ahead. It runs on the opencode background service and can be watched live (WEB_BENCH.md).
-- Track upstream #28734 (sparse top-k QSA kernel). It is the only lever on the depth decay.
-- Rebase the fork onto current mainline if long context shows missing fixes.
-- **Q16 stage-3 cache miss (140 s, bites hard in real use):** waiting on the user's RAM upgrade. Then raise `--cache-ram` (about 2.2 GB for a 68k session, about 3.5 GB for 96k) and rerun Q16. A bigger cache only fixes the "state too big to save" half. Also check whether `-sps 0.9` still routes the request to the empty slot.
-
-## Housekeeping (2026-12-09)
+### Housekeeping (2026-12-09)
 
 Unsloth `UD-Q4_K_XL` (shard 1) and its `engram-IQ4_NL` shard deleted (user call: abliterated models only).
-`scripts/qwen4/run-q21-kld.sh` used them as its reference, so Q21 can't be re-run as written. Disk free went from 13 GB to 46 GB.
+`scripts/qwen4/run-q21-kld.sh` used them as its reference, so Q21 can't be re-run as written. Disk free went from 13 GB to 46 GB. Later the same day (user call) ROCm, the Gemma 4 files, old forks (junk/ik/buun/llama.cpp-Pascal/DFlash2) and caches were removed too, leaving 121 GB free; mainline llama.cpp kept.
 AtomicChat edit version: production is the scale-1.8 edit (Q4_K_M sha 3081f7, 12-04 upload; repo-root quants are the same weights, PLE split into shard 2 on 12-08, headers verified). The `recompute-20261205/` scale-1.5 build is a separate model. User call 2026-12-09: stay on 1.8 until further notice.
 
-## Q31: AD-IQ3_S vs AD-Q4_K_M (2026-12-09)
+### Q31: AD-IQ3_S vs AD-Q4_K_M (2026-12-09): REJECTED, Q4_K_M stays
 
 Both scale-1.8 edit, wisp v5.52, serve command, f16 KV. IQ3_S = repo-root shards (sha 01b51176 / 49b857ad). Driver `scripts/qwen4/run-q31-iq3s.sh`.
 Control: banked `results/q28-v552.csv` (Q4_K_M, same command; not re-taken).
@@ -576,4 +610,4 @@ KLD vs Q4_K_M logits (8x512, relative only; Unsloth reference deleted): mean **0
 | anon+shmem after 16k / 96k fill (GB) | 16.4 / 17.5 | 13.9 / 15.0 | −2.5 GB |
 
 The 96k run completed all 3 reps (the Q4_K_M run lost rep 3 to the 17.5 GB RAM watchdog). Image and summary replies are coherent and match Q4_K_M in content. Peak 66 °C.
-Verdict: no switch. Q4_K_M stays the serve model, as it is ~7-10 % faster at decode with less quant loss. IQ3_S is the fallback if the 18 GB RAM cap bites in serve (sampler peak 18.01 GB on 2026-12-09 11:17). Files kept in `/root/qwen4/atomic/iq3s/` until the user decides.
+Verdict: no switch. Q4_K_M stays the serve model, as it is ~7-10 % faster at decode with less quant loss. IQ3_S is the fallback if the 18 GB RAM cap bites in serve (sampler peak 18.01 GB on 2026-12-09 11:17). IQ3_S files deleted afterwards (user call, 2026-12-09).
