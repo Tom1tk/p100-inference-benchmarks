@@ -672,3 +672,14 @@ KLD vs Q4_K_M logits (8x512, relative): mean **0.041**, p99 0.59, same top 95.0 
 at 16k decode is flat, so the fp16 matvec path gives no decode gain here, and 96k cannot change the verdict.
 Verdict: no switch. Decode is the target and it does not move; the +3 % prefill and −1.1 GB/card VRAM do not pay for 0.041 KLD.
 If more context is ever needed within VRAM, Q4_0X beats IQ3_S on quality (0.041 vs 0.055) with half its VRAM saving.
+
+### Paused for RAM upgrade (2026-12-09)
+
+New RAM stick arrived; host reboot needed. Everything paused: no runs in flight, `qwen4-atomic-vision` stopped cleanly (idle, `/slots` not processing).
+It stays enabled, so it comes back at boot on the unchanged 18 GB cap. State before the reboot: container sees 24 GB, 18 GB free on `/` (91 % used).
+Q32 files still on disk, awaiting the user's call: Q8_0 source (~50 GB), `q32stage` PLE shard (14 GB), `AD-Q4_0X` (36 GB).
+
+After the reboot:
+1. Check that `free -g` in the container and the Proxmox LXC memory limit show the new total (raising the container limit is a host-side step).
+2. Confirm both P100s with `nvidia-smi`, the 200 W cap and P2P (`GGML_CUDA_P2P=1`) still apply, and the service is active with `/health` ok.
+3. Then the open item above: raise `MemoryMax` and `--cache-ram` (and the 17.5 GB watchdogs in the drivers) to fit the new RAM, as one lever per run.
