@@ -1,0 +1,8 @@
+0, 14685 MiB 1, 13577 MiB (after load)
+IMAGE: # Shapes in the Image  There are two shapes in this image:  1. **Red circle** — positioned on the **left** side of the image. It is a solid, bright red circle.  2. **Blue square** — positioned on the **right** side of the image. It is a solid, deep blue square.  Both shapes are roughly the same size and are placed side by side with a gap between them, centered vertically against a white background. | prompt_n 805
+0, 14933 MiB 1, 13707 MiB (after image)
+16000,1,16129,1118.6,61.35,,,14983,13755,58,16.4
+16000,2,4,37.4,60.99,,,14983,13755,58,16.4
+16000,3,4,40.0,59.45,,,14983,13755,58,16.5
+96000,1,96247,1035.0,43.18,,,14983,13755,65,17.1
+96000,2,4,40.4,43.27,,,14983,13755,65,17.2

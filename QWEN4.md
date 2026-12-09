@@ -388,7 +388,7 @@ One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on
 |---|---|---|---|
 | 0 | Analytics logger (`scripts/qwen4/serve-stats.py`, no GPU) | Real-use split of re-prefills, cache hits, decode by depth, RAM, power | n/a |
 | Q26 | KV q8_0 (`-ctk q8_0 -ctv q8_0`) | KV is ~20 of 25 KiB/token: frees VRAM (more ctx with vision) and shrinks `--cache-ram` states | decode loss < 3 %, KLD small, depth fills coherent |
-| Q27 | KV q4_0 | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
+| ~~Q27~~ | KV q4_0 (parked after Q26) | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
 | Q28 | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
 | Q29 | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
 | Q30 | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
@@ -397,6 +397,24 @@ One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on
 Build constraint: the host has 24 GB and the service holds ~16.8 GB, so v5.52 builds only with the service stopped (`-j4`) or `-j2`.
 Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26 frees VRAM; sparse QSA (#28734, ik_llama #2738,
 2x4ever #8) is watch-only.
+
+### Q26: KV q8_0 on the vision serve command (2026-12-09): REJECTED, decode loss grows with depth
+
+`scripts/qwen4/run-q26-kvq.sh`, `results/q26-kvq8_0.csv`. Wisp v5.51, `-ctk q8_0 -ctv q8_0`, otherwise the Q25 command.
+
+| depth | prefill t/s (f16 → q8_0) | decode t/s, mean of reps (f16 → q8_0) |
+|---|---|---|
+| 16k | 1086 → 1119 (+3 %) | 67.46 → 60.60 (-10 %), 3 reps |
+| 96k | 1040 → 1035 (flat) | 55.28 → 43.23 (-22 %), 2 reps |
+
+- **Decode loses 10 % at 16k and 22 % at 96k.** The loss grows with depth: on sm_60, dequantising q8_0 inside the FA vec
+  kernel costs more than reading half the bytes saves. Aborted before the 125k fill (verdict settled; service anon was
+  17.2 GB, near the 17.5 GB watchdog). The KLD check was skipped: quality cannot rescue a 22 % decode loss.
+- **VRAM:** 14,983 / 13,755 MiB after the 96k fill vs Q25's 15,855 / 14,627 f16 at 125k: ~0.9 GB/card freed.
+- **Vision works** with q8_0 KV (image described correctly).
+- **Q27 (q4_0) parked by rule zero:** q4_0 dequant is costlier than q8_0 on this path, so it cannot beat q8_0's loss.
+  Revisit only if a fork ships a Pascal-tuned quantised-KV FA kernel. Controls are single-rep f16 (Q22/Q25), but the gap
+  is 2-4x the rig's ~1-2 % run-to-run noise.
 
 ## Why the MoE is not 3-4x faster
 
