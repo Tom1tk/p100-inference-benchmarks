@@ -55,6 +55,6 @@ PY
     python3 -c 'import json,sys;t=json.load(open(sys.argv[1]))["timings"];print("%s,%s,%d,%.1f,%.2f,%s,%s,%s,%s,%s"%(sys.argv[2],sys.argv[3],t["prompt_n"],t["prompt_per_second"],t["predicted_per_second"],t.get("draft_n",""),t.get("draft_n_accepted",""),sys.argv[4],sys.argv[5],sys.argv[6]))' \
       $L-$d-r$r.resp.json $d $r "$vram" "$peak" "$anon" | tee -a $CSV || { echo "$d: bad response"; head -c 300 $L-$d-r$r.resp.json; break 2; }
   done
-  if [ $d = 16000 ] && awk -F, '$1==16000 && $2==1 && $5<60.7 {f=1} END {exit !f}' $CSV; then echo "EARLY ABORT: 16k decode -10 % or worse"; break; fi
+  if [ $d = 16000 ] && awk -F, '$1==16000 && $2==1 && $5<${ABORT_TPS:-60.7} {f=1} END {exit !f}' $CSV; then echo "EARLY ABORT: 16k decode -10 % or worse"; break; fi
 done
 column -s, -t $CSV

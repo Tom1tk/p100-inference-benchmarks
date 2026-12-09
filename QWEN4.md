@@ -388,7 +388,7 @@ One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on
 |---|---|---|---|
 | 0 | Analytics logger (`scripts/qwen4/serve-stats.py`, no GPU) | Real-use split of re-prefills, cache hits, decode by depth, RAM, power | n/a |
 | Q26 | KV q8_0 (`-ctk q8_0 -ctv q8_0`) | KV is ~20 of 25 KiB/token: frees VRAM (more ctx with vision) and shrinks `--cache-ram` states | decode loss < 3 %, KLD small, depth fills coherent |
-| ~~Q27~~ | KV q4_0 (parked after Q26) | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
+| ~~Q27~~ rejected | KV q4_0 | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
 | Q28 ✅ | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
 | ~~Q29~~ parked | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
 | ~~Q30~~ parked | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
@@ -412,9 +412,24 @@ Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26
   17.2 GB, near the 17.5 GB watchdog). The KLD check was skipped: quality cannot rescue a 22 % decode loss.
 - **VRAM:** 14,983 / 13,755 MiB after the 96k fill vs Q25's 15,855 / 14,627 f16 at 125k: ~0.9 GB/card freed.
 - **Vision works** with q8_0 KV (image described correctly).
-- **Q27 (q4_0) parked by rule zero:** q4_0 dequant is costlier than q8_0 on this path, so it cannot beat q8_0's loss.
-  Revisit only if a fork ships a Pascal-tuned quantised-KV FA kernel. Controls are single-rep f16 (Q22/Q25), but the gap
+- **Q27 (q4_0):** first parked, then run at the user's request: same loss as q8_0 (below). Controls are single-rep f16 (Q22/Q25), but the gap
   is 2-4x the rig's ~1-2 % run-to-run noise.
+
+### Q27: KV q4_0, run anyway for the numbers (user, 2026-12-09): REJECTED
+
+`results/q26-kvq4_0.csv`, same driver and v5.51 build as Q26 (`KV=q4_0 DEPTHS="16000 96000" ABORT_TPS=0`). f16 column is the
+Q28 v5.51 arm (same build, back to back the same day).
+
+| depth | decode t/s f16 / q8_0 / q4_0 | prefill t/s f16 / q8_0 / q4_0 | VRAM after fill, MiB (card 0 / 1) |
+|---|---|---|---|
+| 16k | 67.89 / 60.60 / 62.09 (-8.5 %) | 1120 / 1119 / 1111 | f16 15,613 / 14,385 |
+| 96k | 54.52 / 43.23 / 43.09 (-21 %) | 1040 / 1035 / 1036 | q8_0 14,983 / 13,755 |
+| | | | q4_0 14,503 / 13,277 |
+
+- **q4_0 decodes no slower than q8_0** (slightly faster at 16k), so the cost is the quantised-KV FA path itself, not the
+  dequant width. Both lose ~21 % at 96k. Prefill is unaffected by KV type.
+- **VRAM:** q4_0 frees ~1.1 GB/card vs f16 (q8_0 ~0.6 GB at this fill). Not worth a fifth of decode at depth.
+- **Output changes:** the image reply rewords under q4_0 (still correct); q8_0's was identical to f16's.
 
 ### Q28: wisp v5.52 vs v5.51, back to back on the vision serve command (2026-12-09): ADOPTED
 

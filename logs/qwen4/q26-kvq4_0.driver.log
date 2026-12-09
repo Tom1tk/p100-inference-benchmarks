@@ -1,0 +1,17 @@
+0, 14205 MiB 1, 13097 MiB (after load)
+IMAGE: This image contains two simple geometric shapes placed side by side on a white background:  - **On the left**: A **red circle**. It is solid red, with smooth, rounded edges, and appears to be roughly centered vertically in the frame.  - **On the right**: A **blue square**. It is solid blue, with sharp, straight edges and right angles. Like the circle, it is also roughly centered vertically.  The two shapes are horizontally aligned and separated by a small gap of white space. The red circle is on the left half of the image, and the blue square | prompt_n 805
+0, 14453 MiB 1, 13227 MiB (after image)
+16000,1,16129,1111.0,62.03,,,14503,13277,58,16.5
+16000,2,4,53.2,62.13,,,14503,13277,58,16.5
+16000,3,4,52.0,62.11,,,14503,13277,58,16.5
+awk: line 1: syntax error at or near {
+96000,1,96247,1035.6,43.11,,,14503,13277,65,17.0
+96000,2,4,40.2,43.06,,,14503,13277,65,17.0
+96000,3,4,40.5,43.10,,,14503,13277,65,17.0
+target  rep  prompt_n  prefill_tps  decode_tps  draft_n  draft_accepted  vram0_mib  vram1_mib  peak_c  anon_gb
+16000   1    16129     1111.0       62.03                                14503      13277      58      16.5
+16000   2    4         53.2         62.13                                14503      13277      58      16.5
+16000   3    4         52.0         62.11                                14503      13277      58      16.5
+96000   1    96247     1035.6       43.11                                14503      13277      65      17.0
+96000   2    4         40.2         43.06                                14503      13277      65      17.0
+96000   3    4         40.5         43.10                                14503      13277      65      17.0
