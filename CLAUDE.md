@@ -40,7 +40,7 @@ restates the rules that must never be re-derived from context.
   stay in the record as history.
 - **Qwen4-35B-A3B is the active model (user call, 2026-12-04)**: Q-series runs, both cards, all other rules apply.
   Never place weights or the engram on disk (slow HDDs); RAM ceiling 18 GB anon + shmem (raised from 16 GB 2026-12-07; 14 GB before 2026-12-05). See [QWEN4.md](QWEN4.md).
-- **Qwen3.8-27B (H-series) and Gemma 4 QAT (G-series) are closed, superseded by Qwen4.** Do not reopen them; their
+- **Qwen3.8-27B (H-series) and Gemma 4 QAT (G-series) are closed**: Gemma 4 superseded the 27B, and Qwen4 superseded Gemma 4. Do not reopen them; their
   docs stay as history.
 - **This repo is for benchmarks only.** Fork plans and design docs live in the
   fork repo (`docs/pascal/`), never here.

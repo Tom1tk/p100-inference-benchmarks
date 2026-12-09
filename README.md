@@ -27,8 +27,8 @@ work and notes go there, not here.
 | Model | Document | Runs | State | Best result |
 |---|---|---|---|---|
 | **Qwen4-35B-A3B** | [QWEN4.md](QWEN4.md) | Q1- | **Active** (2026-12-04) | 72.2 / 55.3 t/s decode at 16k / 96k, 799 s web bench |
-| Qwen3.8-27B | [RESULTS.md](RESULTS.md), [HYPOTHESES.md](HYPOTHESES.md), [QUALITY-PLAN.md](QUALITY-PLAN.md) | H1-H67 | Closed, superseded by Qwen4 | 47.5 / 33.1 t/s decode at 16k / 100k, 2136 s web bench |
 | Gemma 4 QAT (12B, E4B) | [GEMMA4.md](GEMMA4.md) | G-series | Closed, superseded by Qwen4 | single card only; see doc |
+| Qwen3.8-27B | [RESULTS.md](RESULTS.md), [HYPOTHESES.md](HYPOTHESES.md), [QUALITY-PLAN.md](QUALITY-PLAN.md) | H1-H67 | Closed, superseded by Gemma 4 | 47.5 / 33.1 t/s decode at 16k / 100k, 2136 s web bench |
 
 ## Shared documents
 
