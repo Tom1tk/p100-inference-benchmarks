@@ -389,7 +389,7 @@ One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on
 | 0 | Analytics logger (`scripts/qwen4/serve-stats.py`, no GPU) | Real-use split of re-prefills, cache hits, decode by depth, RAM, power | n/a |
 | Q26 | KV q8_0 (`-ctk q8_0 -ctv q8_0`) | KV is ~20 of 25 KiB/token: frees VRAM (more ctx with vision) and shrinks `--cache-ram` states | decode loss < 3 %, KLD small, depth fills coherent |
 | ~~Q27~~ | KV q4_0 (parked after Q26) | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
-| Q28 | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
+| Q28 ✅ | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
 | Q29 | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
 | Q30 | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
 | later | `--cache-ram`/MemoryMax up after the 80 GB RAM; 220 W after the plug-meter check | Cache cut is the biggest real-world loss | user call |
@@ -415,6 +415,25 @@ Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26
 - **Q27 (q4_0) parked by rule zero:** q4_0 dequant is costlier than q8_0 on this path, so it cannot beat q8_0's loss.
   Revisit only if a fork ships a Pascal-tuned quantised-KV FA kernel. Controls are single-rep f16 (Q22/Q25), but the gap
   is 2-4x the rig's ~1-2 % run-to-run noise.
+
+### Q28: wisp v5.52 vs v5.51, back to back on the vision serve command (2026-12-09): ADOPTED
+
+`scripts/qwen4/run-q28-v552.sh`, `results/q28-v55{1,2}.csv`. Service flags (`-np 1 --cache-ram 1024`), build at `/root/wisp-v552`
+(tag `p100-series-v5.52`, 02a6b0d04, `-j4`, server/bench/perplexity targets only).
+
+| depth | prefill t/s (v5.51 → v5.52) | decode t/s, mean (v5.51 → v5.52) |
+|---|---|---|
+| 16k | 1120 → 1133 (+1 %) | 67.89 → 72.15 (+6.3 %), 3 reps each, spread < 0.3 t/s |
+| 96k | 1040 → 1062 (+2 %) | 54.52 → 55.28 (+1.4 %, within noise), 3 / 2 reps |
+
+- **Decode +6 % at 16k, flat at 96k:** the gain is in the per-token fixed cost (one-token kernel remaps, cheaper rebuilds),
+  which attention dilutes at depth. Matches the fork's claim (+5.6 % at 16k depth in llama-bench).
+- **Quality:** the image reply is byte-identical; the long-context replies match for their first sentences, then reword
+  (both coherent). The fork documents this: 2..8-token batches (the 4-token checkpoint batch) now round closer to F32
+  (KLD vs F32 0.0144 → 0.0126). No KLD run: prompt processing is bit-identical by the fork's gate.
+- **RAM:** the v5.52 arm hit the 17.5 GB anon watchdog on its third 96k rep (17,568 MB); v5.51 peaked at 17.5 too. Same
+  footprint; the 96k fill sits right at the ceiling with mmproj + 1 GB cache.
+- **Adopted:** both service units now run `/root/wisp-v552/build-p100/bin/llama-server`; the v5.51 build stays as rollback.
 
 ## Why the MoE is not 3-4x faster
 

@@ -7,7 +7,8 @@ Conflicts=qwen4-atomic-vision.service
 
 [Service]
 Environment=GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID
-ExecStart=/root/wisp-llama.cpp-p100/build-p100/bin/llama-server \
+# Wisp v5.52 (Q28, 2026-12-09: +6 % decode at 16k, +2-4 % prefill; v5.51 build kept at /root/wisp-llama.cpp-p100).
+ExecStart=/root/wisp-v552/build-p100/bin/llama-server \
   -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
   -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
   -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \

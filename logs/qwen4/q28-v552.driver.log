@@ -1,0 +1,19 @@
+0, 15317 MiB 1, 14209 MiB (after load)
+IMAGE: # Shapes in the Image  There are two shapes in this image:  1. **Red circle** — positioned on the **left** side of the image. It is a solid, bright red circle.  2. **Blue square** — positioned on the **right** side of the image. It is a solid, deep blue square.  Both shapes are roughly the same size and are placed side by side with a gap between them, centered vertically against a white background. | prompt_n 805
+0, 15565 MiB 1, 14339 MiB (after image)
+16000,1,16129,1132.9,72.10,,,15615,14389,58,16.4
+16000,2,4,66.0,72.26,,,15615,14389,58,16.4
+16000,3,4,64.6,72.10,,,15615,14389,58,16.4
+96000,1,96247,1062.4,54.73,,,15615,14389,65,17.5
+96000,2,4,34.8,55.83,,,15615,14389,65,17.5
+RAM WATCHDOG anon=17568 MB
+Traceback (most recent call last):
+  File "<string>", line 1, in <module>
+KeyError: 'timings'
+96000: bad response
+{"error":{"code":503,"message":"server is shutting down","type":"unavailable_error"}}target  rep  prompt_n  prefill_tps  decode_tps  draft_n  draft_accepted  vram0_mib  vram1_mib  peak_c  anon_gb
+16000   1    16129     1132.9       72.10                                15615      14389      58      16.4
+16000   2    4         66.0         72.26                                15615      14389      58      16.4
+16000   3    4         64.6         72.10                                15615      14389      58      16.4
+96000   1    96247     1062.4       54.73                                15615      14389      65      17.5
+96000   2    4         34.8         55.83                                15615      14389      65      17.5
