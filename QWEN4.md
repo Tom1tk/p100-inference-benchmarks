@@ -48,6 +48,13 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 - 220 W, after the user's plug-meter check.
 - Watch upstream #28734 / ik_llama #2738 / 2x4ever #8 (sparse QSA), the only lever on depth decay.
 
+**Drivers** (stop the service first, see README quick start):
+- Depth A/B on the serve command: `BIN=/root/wisp-v552/build-p100/bin/llama-server TAG=<label> ./scripts/qwen4/run-q28-v552.sh`
+  (`M` = model, `EXTRA` = extra flags).
+- KLD vs the production Q4_K_M, then the speed arm, for a candidate quant:
+  `CAND=<gguf> Q=<qNN> LABEL=<label> ./scripts/qwen4/run-q31-iq3s.sh`.
+- Live service analytics: `scripts/qwen4/serve-stats.py` writes `logs/qwen4/serve-samples.csv`.
+
 ## Rules for this track
 
 Runs are numbered **Q1, Q2, ...** so they never collide with the H-series or G-series. The standing rules all apply:
