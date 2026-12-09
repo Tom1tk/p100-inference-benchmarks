@@ -379,10 +379,24 @@ These figures come from about 5 hours of real opencode use by one client over th
 - **Vision:** images worked through opencode with no errors. On startup llama.cpp warns that Qwen-VL grounding tasks want at least N image tokens (`--image-min-tokens`). Not tuned.
 - **Thermals and power:** no 80 °C abort and no throttling events in the log. The 200 W cap is unchanged.
 
-### Queued (user approved 2026-12-08; run only when the GPUs are free)
+### Optimisation plan (2026-12-09; user approved, GPUs released)
 
-- **Q26: KV q8_0** (`-ctk q8_0 -ctv q8_0`) against f16, on the vision service command. Measure decode and prefill at 16k / 64k / 120k, plus a NIAH or KLD quality check. Also measure the extra context it frees.
-- **Q27: KV q4_0**, the same protocol, after Q26. The 9070 XT track runs q4_0. Pascal dequantisation cost is unknown.
+One lever per run, ≥3 reps, commit after each. Controls are banked f16 runs on wisp v5.51: Q22 (16k 67.46 / 96k 55.28 t/s decode,
+1086 / 1040 prefill) and Q25 (125k 50.38 / 1010, 15,855 / 14,627 MiB with mmproj).
+
+| # | Lever | Why | Adopt if |
+|---|---|---|---|
+| 0 | Analytics logger (`scripts/qwen4/serve-stats.py`, no GPU) | Real-use split of re-prefills, cache hits, decode by depth, RAM, power | n/a |
+| Q26 | KV q8_0 (`-ctk q8_0 -ctv q8_0`) | KV is ~20 of 25 KiB/token: frees VRAM (more ctx with vision) and shrinks `--cache-ram` states | decode loss < 3 %, KLD small, depth fills coherent |
+| Q27 | KV q4_0 | Same again; dequant cost on sm_60 unknown | Q26 lost nothing and more ctx is wanted |
+| Q28 | Wisp v5.52 (`p100-series-v5.52`, 02a6b0d04): upstream claims +3-6 % served decode, +3-9 % prompts | Free, gated upstream (G52) | A/B positive, KLD within Q18 noise |
+| Q29 | MTP on v5.52 (verify batches -30 %, MTP +12.7 % vs v5.51+MTP) | MTP was -12-15 % on v5.51 (Q17b) | beats no-MTP served decode |
+| Q30 | `GGML_CUDA_AR_WIRE_MIN=0` (fp16 allreduce wire) | Halves PCIe allreduce bytes | decode > +2 %, KLD unchanged |
+| later | `--cache-ram`/MemoryMax up after the 80 GB RAM; 220 W after the plug-meter check | Cache cut is the biggest real-world loss | user call |
+
+Build constraint: the host has 24 GB and the service holds ~16.8 GB, so v5.52 builds only with the service stopped (`-j4`) or `-j2`.
+Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26 frees VRAM; sparse QSA (#28734, ik_llama #2738,
+2x4ever #8) is watch-only.
 
 ## Why the MoE is not 3-4x faster
 
