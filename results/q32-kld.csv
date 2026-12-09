@@ -1,0 +1,2 @@
+label,mean_kld,p99_kld,p999_kld,same_top_pct,ppl
+q40x,0.040700,0.592730,1.126330,94.951,2.233045

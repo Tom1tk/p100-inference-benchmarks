@@ -43,7 +43,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 | Peak temperature | ~65 °C | Q25, Q31 |
 
 **Open items:**
-- Q32 (in progress): Q4_0 routed experts for the fork's Pascal fp16 matvec path, from the AtomicChat Q8_0 plus an imatrix.
+- Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Q4_0X kept on disk as the context-headroom option.
 - RAM upgrade: then raise `--cache-ram` and `MemoryMax` (one prompt state is 0.9-2.1 GB; hosting notes, Q16).
 - 220 W, after the user's plug-meter check.
 - Watch upstream #28734 / ik_llama #2738 / 2x4ever #8 (sparse QSA), the only lever on depth decay.
@@ -649,3 +649,26 @@ Its own 2xP100 numbers, `-sm tensor`:
 
 Not run: on its own numbers it at best ties wisp, and only with MTP on code-heavy prompts. Its older kernels were already
 measured through junkgpulab (Q10/Q11b), which wisp beat in Q17-Q20. Unpark if Kmic publishes a Qwen4 number above wisp's.
+
+### Q32: AD-Q4_0X, routed experts at Q4_0 (2026-12-09): REJECTED, Q4_K_M stays
+
+Idea: Q4_0 experts hit the wisp fork's Pascal fp16 no-dp4a matvec path, so decode might gain over the K-quant experts.
+Build: AtomicChat scale-1.8 Q8_0 (sha dc98531b / 537fac73), imatrix from our Q4_K_M on calibration_datav3 (129 chunks, PPL 7.29),
+`llama-quantize` with the 240 expert tensors of layers 0-39 at Q4_0 and every other tensor pinned to production's type
+(PLE Q5_0 copied from production via a stand-in shard 2, `scripts/qwen4/q32-ple-shard.py`, as requantising it needs ~82 GB of f32;
+indexer k/q_proj and ple_conv1d pinned BF16). Verified with GGUFReader: 792 of 912 tensors identical in type to production, only the 240 experts differ.
+Output 36.2 GB, sha be5766c0. Driver `scripts/qwen4/run-q32-quant.sh`, then `run-q31-iq3s.sh` (CAND/Q/LABEL). Control: banked `results/q28-v552.csv`.
+
+KLD vs Q4_K_M logits (8x512, relative): mean **0.041**, p99 0.59, same top 95.0 %, PPL ratio ~1.02. Gate passed, closer to production than IQ3_S (0.055).
+
+| | Q4_K_M | Q4_0X | Δ |
+|---|---|---|---|
+| decode 16k (t/s, reps 2-3) | 72.18 | 72.01 | −0.2 % |
+| prefill 16k (t/s) | 1132.9 | 1167.0 | +3.0 % |
+| VRAM after 16k fill (MiB, card 0/1) | 15,615 / 14,389 | 14,485 / 13,257 | −1.1 GB per card |
+| anon+shmem after 16k fill (GB) | 16.4 | 16.5 | same |
+
+96k arm: killed by the RAM watchdog during the fill (17.56 GB; the control ran at 17.5 GB and lost one rep the same way). Not re-run (rule zero):
+at 16k decode is flat, so the fp16 matvec path gives no decode gain here, and 96k cannot change the verdict.
+Verdict: no switch. Decode is the target and it does not move; the +3 % prefill and −1.1 GB/card VRAM do not pay for 0.041 KLD.
+If more context is ever needed within VRAM, Q4_0X beats IQ3_S on quality (0.041 vs 0.055) with half its VRAM saving.
