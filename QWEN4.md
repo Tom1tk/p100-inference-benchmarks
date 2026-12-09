@@ -683,3 +683,5 @@ After the reboot:
 1. Check that `free -g` in the container and the Proxmox LXC memory limit show the new total (raising the container limit is a host-side step).
 2. Confirm both P100s with `nvidia-smi`, the 200 W cap and P2P (`GGML_CUDA_P2P=1`) still apply, and the service is active with `/health` ok.
 3. Then the open item above: raise `MemoryMax` and `--cache-ram` (and the 17.5 GB watchdogs in the drivers) to fit the new RAM, as one lever per run.
+
+Back from the reboot (2026-12-09): the user asked to disable `qwen4-atomic-vision` and stay paused. It was idle; now stopped and **disabled at boot** (`qwen4-atomic-serve` also disabled). Container `free -g` still shows 24 GB total, so the LXC memory limit has not been raised yet (host-side). Re-enable with `systemctl enable --now qwen4-atomic-vision` once the checklist above is done.
