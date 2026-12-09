@@ -289,6 +289,7 @@ command today. Re-open only on the stated unblock.
 | H60 — CUDA graphs on MTP draft steps | Knob ablation on the reference build: ~0 on the 16k serve path (2026-10-18). H27 already found graphs neutral on plain decode | A trace showing draft-step launch gaps > 5% |
 | H67 — add + rms_norm + mul fusion | Same ablation: ~0 on the 16k serve path (2026-10-18) | Launch overhead becoming the binding cost after H58 |
 | P3 leftovers: dequant pass + F16↔F32 converts | H39 staged dequant: 2-card +1.0% (noise), already on the 220 W list. HGEMM is at ~90% of FP16 peak with ALGO3 (H33) | H15 (220 W) |
+| Q-track: Kmic-68 fork (`p100-optimizations` f91414c64+, Qwen4) | Its own OPTLOG 356 numbers trail wisp v5.52: 52.8 t/s decode without MTP and 537 t/s prefill at 4k, vs wisp's 72.2 and 1,133. With MTP n-max 2 it reaches ~72 code / ~58 chat at 16k, at best a tie with wisp no-MTP. Its older kernels were already tested via junkgpulab (Q10/Q11b). QWEN4.md 2026-12-09 | Kmic publishing a Qwen4 number above wisp v5.52's on 2xP100 |
 
 ### Closed — do not spend runs here
 

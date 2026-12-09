@@ -625,3 +625,20 @@ KLD vs Q4_K_M logits (8x512, relative only; Unsloth reference deleted): mean **0
 
 The 96k run completed all 3 reps (the Q4_K_M run lost rep 3 to the 17.5 GB RAM watchdog). Image and summary replies are coherent and match Q4_K_M in content. Peak 66 °C.
 Verdict: no switch. Q4_K_M stays the serve model, as it is ~7-10 % faster at decode with less quant loss. IQ3_S is the fallback if the 18 GB RAM cap bites in serve (sampler peak 18.01 GB on 2026-12-09 11:17). IQ3_S files deleted afterwards (user call, 2026-12-09).
+
+### Kmic-68 fork check (2026-12-09): PARKED by rule zero
+
+User question: has [Kmic-68/llama.cpp](https://github.com/Kmic-68/llama.cpp) pushed Qwen4 work worth a test? It has:
+branch `p100-moe` (tile-mm expert kernels, in-kernel P2P AllReduce, MoE LRU, MTP on by default) was merged into
+`p100-optimizations` on upstream 59b716523 (the same base as wisp), with Qwen4 tuning in OPTLOG 356 (last push 2026-12-05).
+Its own 2xP100 numbers, `-sm tensor`:
+
+| | Kmic (OPTLOG 356) | Wisp v5.52 (Q28 / Q17a) |
+|---|---|---|
+| Decode, no MTP, short context | 52.8 t/s | 72.7 (v5.51, Q17a) |
+| Decode with MTP n-max 2, 16k | ~72 code / ~58 chat | 72.2 at 16k depth, no MTP |
+| Prefill | 537 t/s at 4k (`-ub 1024`: 1,097 at pp4096) | 1,133 at 16k |
+| Decode at 260k with MTP | 41.2 t/s | 55.3 at 96k (no 260k run) |
+
+Not run: on its own numbers it at best ties wisp, and only with MTP on code-heavy prompts. Its older kernels were already
+measured through junkgpulab (Q10/Q11b), which wisp beat in Q17-Q20. Unpark if Kmic publishes a Qwen4 number above wisp's.
