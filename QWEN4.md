@@ -25,8 +25,22 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 
 - systemd: `MemoryMax=18G`, `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
 - `qwen4-atomic-serve.service` (text only, `-c 204800`, Q24) is the disabled alternative; the two conflict.
-- Performance (Q28): decode 72.2 t/s at 16k, 55.3 at 96k; prefill 1,133 / 1,062 t/s. Real-use hit rate about 93%.
-- VRAM after a 96k fill: 15.6 / 14.4 GB per card. RAM (anon + shmem): about 17.5 GB at 96k, right at the ceiling.
+**Headline numbers** (this command, 200 W):
+
+| | Value | Source |
+|---|---|---|
+| Decode at 16k / 96k context | **72.2 / 55.3 t/s** | Q28 (bench) |
+| Prefill at 16k / 96k | **1,133 / 1,062 t/s** | Q28 (bench) |
+| Decode by depth, real opencode use: 0-20k / 40-60k / 80-113k | 66.2 / 61.3 / 55.3 t/s (median) | hosting notes (v5.51, before Q28's +6 %) |
+| Prompt-cache hit rate, real use | **92.6 %**; median request prefills ~570 new tokens on a 64k context | hosting notes |
+| Full re-prefill on a cache miss | ~70 s at 20-78k tokens | hosting notes |
+| MTP | **off**: costs this fork 10-18 % (Q17b); v5.52 MTP at best break-even (Q29 parked) | Q17b, Q29 |
+| Quality: fork vs stock mainline | KLD 0.0099, same top token 96.8 % (gate 0.018) | Q18 |
+| Opencode web bench (3 stages) | 799 s, 3/3, 62.0 t/s average decode, 97.8 % cache hits | Q23 |
+| Max context | 128k with vision (card 0 has ~410 MiB left); 200k text only | Q25, Q24 |
+| VRAM after a 96k fill, card 0 / 1 | 15.6 / 14.4 GB | Q28 |
+| Host RAM (anon + shmem) | ~16.4 GB at 16k, ~17.5 GB at 96k, against an 18 GB cap | Q28, Q31 |
+| Peak temperature | ~65 °C | Q25, Q31 |
 
 **Open items:**
 - Q32 (in progress): Q4_0 routed experts for the fork's Pascal fp16 matvec path, from the AtomicChat Q8_0 plus an imatrix.
