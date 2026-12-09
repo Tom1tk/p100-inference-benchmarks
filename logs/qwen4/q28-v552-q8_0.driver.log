@@ -1,0 +1,16 @@
+0, 14699 MiB 1, 13591 MiB (after load)
+IMAGE: # Shapes in the Image  There are two shapes in this image:  1. **Red circle** — positioned on the **left** side of the image. It is a solid, bright red circle.  2. **Blue square** — positioned on the **right** side of the image. It is a solid, deep blue square.  Both shapes are roughly the same size and are placed side by side with a gap between them, centered vertically against a white background. | prompt_n 805
+0, 14949 MiB 1, 13723 MiB (after image)
+16000,1,16129,1142.8,65.54,,,14999,13773,58,16.4
+16000,2,4,61.4,65.93,,,14999,13773,58,16.4
+16000,3,4,60.0,65.73,,,14999,13773,58,16.4
+96000,1,96247,1060.6,45.07,,,14999,13773,65,17.1
+96000,2,4,45.5,45.05,,,14999,13773,65,17.1
+96000,3,4,45.9,45.10,,,14999,13773,65,17.1
+target  rep  prompt_n  prefill_tps  decode_tps  draft_n  draft_accepted  vram0_mib  vram1_mib  peak_c  anon_gb
+16000   1    16129     1142.8       65.54                                14999      13773      58      16.4
+16000   2    4         61.4         65.93                                14999      13773      58      16.4
+16000   3    4         60.0         65.73                                14999      13773      58      16.4
+96000   1    96247     1060.6       45.07                                14999      13773      65      17.1
+96000   2    4         45.5         45.05                                14999      13773      65      17.1
+96000   3    4         45.9         45.10                                14999      13773      65      17.1

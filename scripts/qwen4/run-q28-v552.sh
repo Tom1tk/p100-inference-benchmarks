@@ -2,6 +2,7 @@
 # Q28: wisp v5.52 vs v5.51 (BIN=path, TAG=label) on the vision serve command, -np 1 --cache-ram 1024 as the service (2026-12-09).
 # Per depth: rep 1 cold fill, reps 2-3 replay from the prompt cache (decode only). Run once per build, back to back.
 # Quality: v5.52 claims one-token decode bit-identical to v5.51, so temperature-0 replies must match between the two TAGs.
+# EXTRA: extra server flags (2026-12-09: KV quant re-run on v5.52, TAG=v552-q8_0 / v552-q4_0).
 set -uo pipefail
 cd "$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 BIN=${BIN:?}; TAG=${TAG:?}
@@ -11,7 +12,7 @@ DEPTHS=${DEPTHS:-"16000 96000"}
 
 ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > $L-temps.log 2>/dev/null & MON=$!
 GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off -sm tensor -ngl 999 -fa on \
-    -ub 1024 -b 2048 --jinja -c $C -kvu -ctxcp 4 -sps 0.9 --cache-ram 1024 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
+    -ub 1024 -b 2048 --jinja -c $C -kvu -ctxcp 4 -sps 0.9 --cache-ram 1024 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf ${EXTRA:-} \
     --host 127.0.0.1 --port 8090 -np 1 > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
     a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)

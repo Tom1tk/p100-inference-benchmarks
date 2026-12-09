@@ -415,6 +415,23 @@ Parked: `-ub`/`-b`, engram placement (settled); ctx > 128k with vision until Q26
 - **Q27 (q4_0):** first parked, then run at the user's request: same loss as q8_0 (below). Controls are single-rep f16 (Q22/Q25), but the gap
   is 2-4x the rig's ~1-2 % run-to-run noise.
 
+### Q26b: KV quant re-run on wisp v5.52, the production build (user, 2026-12-09): REJECTED
+
+Supersedes the v5.51 numbers in Q26/Q27 below. `scripts/qwen4/run-q28-v552.sh` with `EXTRA="-ctk $kv -ctv $kv"`,
+`results/q28-v552{,-q8_0,-q4_0}.csv`. Service flags (`-np 1 --cache-ram 1024`), 3 reps per depth (f16 96k: 2).
+
+| | f16 | q8_0 | q4_0 |
+|---|---|---|---|
+| decode 16k, t/s | 72.15 | 65.73 (-8.9 %) | 65.30 (-9.5 %) |
+| decode 96k, t/s | 55.28 | 45.07 (-18.5 %) | 44.59 (-19.3 %) |
+| prefill 16k / 96k, t/s | 1133 / 1062 | 1143 / 1061 | 1149 / 1060 |
+| VRAM after 96k fill, MiB (card 0 / 1) | 15,615 / 14,389 | 14,999 / 13,773 | 14,519 / 13,293 |
+
+- **Same verdict as on v5.51:** q8_0 and q4_0 cost the same (~9 % at 16k, ~19 % at 96k), so the loss is the quantised-KV
+  FA path on sm_60, not the dequant width. v5.52 narrows the 96k loss slightly (-21 % on v5.51).
+- **VRAM freed:** q8_0 ~0.6 GB/card, q4_0 ~1.1 GB/card at a 96k fill. Prefill is unaffected.
+- f16 stays. Reopen only if a fork ships a Pascal-tuned quantised-KV FA kernel.
+
 ### Q27: KV q4_0, run anyway for the numbers (user, 2026-12-09): REJECTED
 
 `results/q26-kvq4_0.csv`, same driver and v5.51 build as Q26 (`KV=q4_0 DEPTHS="16000 96000" ABORT_TPS=0`). f16 column is the
