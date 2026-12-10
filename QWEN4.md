@@ -43,7 +43,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 | Peak temperature | ~65 °C | Q25, Q31 |
 
 **Open items:**
-- Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Q4_0X kept on disk as the context-headroom option.
+- Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Files deleted 2026-12-10.
 - RAM upgrade: then raise `--cache-ram` and `MemoryMax` (one prompt state is 0.9-2.1 GB; hosting notes, Q16).
 - 220 W, after the user's plug-meter check.
 - Watch upstream #28734 / ik_llama #2738 / 2x4ever #8 (sparse QSA), the only lever on depth decay.
@@ -689,3 +689,5 @@ Back from the reboot (2026-12-09): the user asked to disable `qwen4-atomic-visio
 RAM update (user, 2026-12-09): the new 16 GB stick doesn't run alongside all the old ones, so the host is now 2x8 + 1x16 GB = 32 GB, the same total as before (4x8). Two 32 GB sticks arrive 2026-12-10 or 12-11. Those do work together, giving 8 + 16 + 32 + 32 = 88 GB on the host. Stay paused and keep the 18 GB cap until then; the post-reboot checklist above applies after that reboot.
 
 Model back up (user, 2026-12-09): `qwen4-atomic-vision` started by hand and left **disabled at boot** (user call: start it manually after each reboot from now on, `systemctl start qwen4-atomic-vision`). The 18 GB cap stays until the 2x32 GB sticks arrive.
+
+Q32 files deleted (user, 2026-12-10): Q8_0 source, `q32stage` PLE shard, `AD-Q4_0X` (sha be5766c0) and `q32-imatrix.gguf`. Rebuild from the scripts and logs if ever needed. The IQ3_S/Q4_0X context-headroom fallback is now a rebuild, not a file on disk.
