@@ -15,7 +15,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd
     --host 127.0.0.1 --port 8090 -np 2 > $L.server.log 2>&1 & SRV=$!
 ( while kill -0 $SRV 2>/dev/null; do
     a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
-    [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
+    [ "$a" -gt 30000000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.server.log; kill $SRV; }
     sleep 2; done ) &
 trap 'kill $SRV $MON 2>/dev/null; wait $SRV 2>/dev/null' EXIT
 until curl -sf localhost:8090/health >/dev/null; do

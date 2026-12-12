@@ -12,10 +12,10 @@ ExecStart=/root/wisp-v552/build-p100/bin/llama-server \
   -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
   -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
   -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
-  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 1024 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
+  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 8192 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
   --jinja --host 0.0.0.0 --port 8080
-# RAM ceiling 18 GB (user, 2026-12-08: 20G + 3 GB cache swapped the host); counts the pinned engram (shmem) too.
-MemoryMax=18G
+# RAM ceiling 32 GB (user, 2026-12-12: container raised to 64 GB, no swap; was 18 GB, 2026-12-08: 20G + 3 GB cache swapped the host). Counts the pinned engram (shmem) too.
+MemoryMax=32G
 MemorySwapMax=0
 Restart=on-failure
 RestartSec=30

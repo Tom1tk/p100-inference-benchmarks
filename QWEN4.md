@@ -18,12 +18,12 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
   -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
   -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
   -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
-  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 1024 \
+  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 8192 \
   --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
   --jinja --host 0.0.0.0 --port 8080
 ```
 
-- systemd: `MemoryMax=18G`, `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
+- systemd: `MemoryMax=32G` (container 64 GB since 2026-12-12), `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
 - `qwen4-atomic-serve.service` (text only, `-c 204800`, Q24) is the disabled alternative; the two conflict.
 **Headline numbers** (this command, 200 W):
 
@@ -44,7 +44,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 
 **Open items:**
 - Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Files deleted 2026-12-10.
-- RAM upgrade: then raise `--cache-ram` and `MemoryMax` (one prompt state is 0.9-2.1 GB; hosting notes, Q16).
+- RAM upgrade done 2026-12-12 (Q33): `--cache-ram 8192`, `MemoryMax=32G`. Not yet re-measured: real-use cache hit rate and the 96k depth arm under the new cap.
 - 220 W, after the user's plug-meter check.
 - Watch upstream #28734 / ik_llama #2738 / 2x4ever #8 (sparse QSA), the only lever on depth decay.
 
@@ -691,3 +691,20 @@ RAM update (user, 2026-12-09): the new 16 GB stick doesn't run alongside all the
 Model back up (user, 2026-12-09): `qwen4-atomic-vision` started by hand and left **disabled at boot** (user call: start it manually after each reboot from now on, `systemctl start qwen4-atomic-vision`). The 18 GB cap stays until the 2x32 GB sticks arrive.
 
 Q32 files deleted (user, 2026-12-10): Q8_0 source, `q32stage` PLE shard, `AD-Q4_0X` (sha be5766c0) and `q32-imatrix.gguf`. Rebuild from the scripts and logs if ever needed. The IQ3_S/Q4_0X context-headroom fallback is now a rebuild, not a file on disk.
+
+### Q33: `--cache-ram 1024` → 8192, `MemoryMax` 18G → 32G (2026-12-12): ADOPTED
+
+The host RAM upgrade landed (88 GB host). The user raised the container from 24 to 64 GB with no swap, then approved both changes.
+The unit was edited in place (repo copy synced), and the drivers' RAM watchdogs were raised from 17.5 to 30 GB. It is still disabled at boot.
+The check ran on the live service (`scripts/qwen4/run-q33-cacheram.sh`): two different ~17k-token chats alternating A, B, A, B, 128-token replies.
+
+| turn | chat | new prompt tokens | restored from cache | prefill t/s | decode t/s | service anon+shmem (GB) |
+|---|---|---|---|---|---|---|
+| 1 | A | 18,175 | 0 | 1,111 | 70.4 | 15.8 |
+| 2 | B | 16,608 | 0 | 1,144 | 70.2 | 16.9 |
+| 3 | A | 77 | 18,171 | 46 | 71.0 | 17.0 |
+| 4 | B | 29 | 16,604 | 142 | 69.9 | 17.1 |
+
+Switching back to an evicted chat restored it from the host cache, saving a ~16 s re-prefill per switch. With 1 GB, turn 3 would have re-read all 18k tokens.
+RAM grew by ~1.2 GB for the two states and stayed far under 32 GB. Decode was unchanged (70-71 t/s at ~17k depth). GPUs peaked at 56 °C.
+One run of each arm, as this checks a capacity setting rather than speed; each outcome is binary (restored or not).

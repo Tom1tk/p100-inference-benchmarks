@@ -16,7 +16,7 @@ ppl() {  # label extra...
         -sm tensor -f prompts/h26-100k-prompt.txt -c 4096 --chunks 1 -b 2048 -ub 1024 -ngl 999 -fa on "$@" > "$log" 2>&1 & local p=$!
     ( while kill -0 $p 2>/dev/null; do
         a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
-        [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a "$log"; kill $p; }
+        [ "$a" -gt 30000000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a "$log"; kill $p; }
         sleep 2; done ) &
     wait $p; local rc=$?; kill $mon 2>/dev/null
     echo "--- $label rc=$rc, peak $(tr '|' '\n' < logs/qwen4/q26-kld-$label-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)C ---"

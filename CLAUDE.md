@@ -39,7 +39,7 @@ restates the rules that must never be re-derived from context.
   1-card arms, no 1-card hypotheses. Earlier 1-card results (`UD-IQ3_S`, `-sm none`)
   stay in the record as history.
 - **Qwen4-35B-A3B is the active model (user call, 2026-12-04)**: Q-series runs, both cards, all other rules apply.
-  Never place weights or the engram on disk (slow HDDs); RAM ceiling 18 GB anon + shmem (raised from 16 GB 2026-12-07; 14 GB before 2026-12-05). See [QWEN4.md](QWEN4.md).
+  Never place weights or the engram on disk (slow HDDs); RAM ceiling 32 GB anon + shmem for the serve service (container 64 GB, user 2026-12-12; was 18 GB from 2026-12-07, 16 GB before, 14 GB before 2026-12-05). See [QWEN4.md](QWEN4.md).
 - **Qwen3.8-27B (H-series) and Gemma 4 QAT (G-series) are closed**: Gemma 4 superseded the 27B, and Qwen4 superseded Gemma 4. Do not reopen them; their
   docs stay as history.
 - **This repo is for benchmarks only.** Fork plans and design docs live in the
@@ -49,7 +49,7 @@ restates the rules that must never be re-derived from context.
 
 - **Never edit a `.sh` file while a background job is executing it.** Bash reads
   scripts incrementally; the run corrupts and the file still passes `bash -n`.
-- **`qwen4-atomic-vision.service` (Q25, 128k + mmproj; disabled at boot since 2026-12-09, start it by hand) or `qwen4-atomic-serve.service` (Q24, 200k text) holds both GPUs.** Both use 0.0.0.0:8080, `-np 1`, `--cache-ram 1024`, are capped at 18 GB with MemoryMax and MemorySwapMax=0 (user, 2026-12-08; 20G + 3 GB cache swapped the host), and conflict with each other. Stop whichever is running before any benchmark run and restart it afterwards. Don't stop it while it is serving: check `/slots` first.
+- **`qwen4-atomic-vision.service` (Q25, 128k + mmproj; disabled at boot since 2026-12-09, start it by hand) or `qwen4-atomic-serve.service` (Q24, 200k text) holds both GPUs.** Both use 0.0.0.0:8080 and `-np 1`. The vision unit runs `--cache-ram 8192` under MemoryMax=32G (2026-12-12; the text unit is still 1024 / 18G), both MemorySwapMax=0 (user, 2026-12-08: 20G + 3 GB cache swapped the host when the container had 24 GB), and conflict with each other. Stop whichever is running before any benchmark run and restart it afterwards. Don't stop it while it is serving: check `/slots` first.
 - Model loads take 4–8 minutes cold with no output. That is not a hang.
 - Read the results CSV for progress, not the driver's stdout — the sweep script
   writes rows incrementally, but its summary block only prints at the end.

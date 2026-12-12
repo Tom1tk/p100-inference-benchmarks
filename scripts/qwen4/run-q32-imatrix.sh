@@ -12,7 +12,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M -ot per_layer_token_embd
     -f /root/qwen4/calib/calibration_datav3.txt -o $OUT -c 512 -b 512 -ub 512 -ngl 999 -fa on -sm layer > $L.log 2>&1 & P=$!
 ( while kill -0 $P 2>/dev/null; do
     a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
-    [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.log; kill $P; }
+    [ "$a" -gt 30000000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a $L.log; kill $P; }
     sleep 2; done ) &
 wait $P; rc=$?; kill $MON 2>/dev/null
 echo "imatrix rc=$rc, peak $(tr '|' '\n' < $L-temps.log | awk -F', ' 'NF>=3{print $2}' | sort -n | tail -1)C"

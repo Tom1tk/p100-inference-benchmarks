@@ -18,9 +18,9 @@ ppl() {  # label model extra...
     ABORT_TEMP=80 INTERVAL=2 ./scripts/gpu-monitor.sh > logs/qwen4/$Q-$label-temps.log 2>/dev/null & local mon=$!
     GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN/bin/llama-perplexity -m "$model" -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off \
         -f prompts/h26-100k-prompt.txt -c 512 --chunks 8 -b 512 -ub 512 -ngl 999 -fa on -sm tensor --fit off "$@" > "$log" 2>&1 & local p=$!
-    ( while kill -0 $p 2>/dev/null; do   # anon RAM watchdog, 18 GB user limit
+    ( while kill -0 $p 2>/dev/null; do   # anon RAM watchdog, 32 GB service cap since 2026-12-12
         a=$(awk '/^(anon|shmem) /{s+=$2} END{print s}' /sys/fs/cgroup/memory.stat)
-        [ "$a" -gt 17500000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a "$log"; kill $p; }
+        [ "$a" -gt 30000000000 ] && { echo "RAM WATCHDOG anon=$((a/1000000)) MB" | tee -a "$log"; kill $p; }
         sleep 2; done ) &
     wait $p; local rc=$?
     kill $mon 2>/dev/null
