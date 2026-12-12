@@ -49,7 +49,7 @@ restates the rules that must never be re-derived from context.
 
 - **Never edit a `.sh` file while a background job is executing it.** Bash reads
   scripts incrementally; the run corrupts and the file still passes `bash -n`.
-- **`qwen4-atomic-vision.service` (Q25, 128k + mmproj; disabled at boot since 2026-12-09, start it by hand) or `qwen4-atomic-serve.service` (Q24, 200k text) holds both GPUs.** Both use 0.0.0.0:8080 and `-np 1`. The vision unit runs `--cache-ram 8192` under MemoryMax=32G (2026-12-12; the text unit is still 1024 / 18G), both MemorySwapMax=0 (user, 2026-12-08: 20G + 3 GB cache swapped the host when the container had 24 GB), and conflict with each other. Stop whichever is running before any benchmark run and restart it afterwards. Don't stop it while it is serving: check `/slots` first.
+- **`qwen4-atomic-vision.service` (Q25, 128k + mmproj; disabled at boot since 2026-12-09, start it by hand) or `qwen4-atomic-serve.service` (Q24, 200k text) holds both GPUs.** Both use 0.0.0.0:8080 and `-np 1`. Both run `--cache-ram 8192` under MemoryMax=32G (2026-12-12; the text unit is unmeasured at these settings) and MemorySwapMax=0 (user, 2026-12-08: 20G + 3 GB cache swapped the host when the container had 24 GB), and conflict with each other. Stop whichever is running before any benchmark run and restart it afterwards. Don't stop it while it is serving: check `/slots` first.
 - Model loads take 4–8 minutes cold with no output. That is not a hang.
 - Read the results CSV for progress, not the driver's stdout — the sweep script
   writes rows incrementally, but its summary block only prints at the end.

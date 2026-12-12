@@ -708,3 +708,5 @@ The check ran on the live service (`scripts/qwen4/run-q33-cacheram.sh`): two dif
 Switching back to an evicted chat restored it from the host cache, saving a ~16 s re-prefill per switch. With 1 GB, turn 3 would have re-read all 18k tokens.
 RAM grew by ~1.2 GB for the two states and stayed far under 32 GB. Decode was unchanged (70-71 t/s at ~17k depth). GPUs peaked at 56 °C.
 One run of each arm, as this checks a capacity setting rather than speed; each outcome is binary (restored or not).
+
+Text unit `qwen4-atomic-serve` (2026-12-12, user): given the same `--cache-ram 8192` / `MemoryMax=32G`. Not run (user call); still disabled at boot.
