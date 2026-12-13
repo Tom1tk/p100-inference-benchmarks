@@ -710,3 +710,15 @@ RAM grew by ~1.2 GB for the two states and stayed far under 32 GB. Decode was un
 One run of each arm, as this checks a capacity setting rather than speed; each outcome is binary (restored or not).
 
 Text unit `qwen4-atomic-serve` (2026-12-12, user): given the same `--cache-ram 8192` / `MemoryMax=32G`. Not run (user call); still disabled at boot.
+
+### Q34 plan: higher-precision engram, Q8_0 and BF16 (2026-12-13, user asked; in progress)
+
+The 64 GB container makes a bigger engram possible. Production's `per_layer_token_embd` is Q5_0 (14.1 GB pinned). The alternatives are Q8_0 (~21.8 GB) and BF16 (~41 GB).
+The user has read that the engram's precision makes a big difference; we expect it to be small. The engram is only looked up, not multiplied, and decode speed should not change either way.
+- **Source:** the AtomicChat 1.8 BF16 safetensors (`bf16/` in the GGUF repo). The n-gram table is 128 `ngram_embedding.shard_N` tensors in safetensors shards 1-11; the `ngram_heads_*` constants are in shard 33.
+  `scripts/qwen4/q34-fetch-bf16-ple.sh` fetches only those (~43.5 GB, sha-checked, capped at 10 MB/s per the user; it gets 1-7 MB/s per connection).
+- **Build:** `convert_hf_to_gguf.py --ple-only` (wisp v5.52; `conversion/qwen4exp.py` streams one shard at a time, so RAM stays low), run with `--outtype bf16` and `q8_0`.
+  The engram-free base is production minus its PLE, written with gguf-py. Serving uses `--ple <file>`. Check that base plus the Q5_0 shard is byte-identical to production.
+- **Measure:** the BF16-engram build is the KLD reference. KLD of the Q8_0 engram and of production's Q5_0 against it shows what the engram quantisation actually costs. Speed is checked only if quality moves.
+- **RAM if BF16 is adopted:** ~41 GB pinned plus ~3 GB plus the 8 GB cache needs `MemoryMax` ~56G, which a 64 GB container barely fits (it would want ~80 GB). Q8_0 fits within 32G.
+- **Side note:** on 2026-12-11 AtomicChat replaced its root GGUFs with "v6" builds (a shared-expert update plus a separate Repair LoRA). Production is the pre-v6 single-file AD-Q4_K_M (sha 3081f7). Not acted on: the user's call is to stay on the 1.8 edit.
