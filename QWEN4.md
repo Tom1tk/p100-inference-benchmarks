@@ -43,6 +43,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 | Peak temperature | ~65 °C | Q25, Q31 |
 
 **Open items:**
+- Q34 done (2026-12-14): engram precision. Q5_0 → BF16 is a real but small gap (KLD 0.014, same top 98.0 %, PPL unchanged); Q8_0 closes 30 % of it (0.0098). No speed cost. Q8_0 would need `MemoryMax` ~40G. Awaiting the user's call.
 - Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Files deleted 2026-12-10.
 - RAM upgrade done 2026-12-12 (Q33): `--cache-ram 8192`, `MemoryMax=32G`. Not yet re-measured: real-use cache hit rate and the 96k depth arm under the new cap.
 - 220 W, after the user's plug-meter check.
@@ -711,7 +712,7 @@ One run of each arm, as this checks a capacity setting rather than speed; each o
 
 Text unit `qwen4-atomic-serve` (2026-12-12, user): given the same `--cache-ram 8192` / `MemoryMax=32G`. Not run (user call); still disabled at boot.
 
-### Q34 plan: higher-precision engram, Q8_0 and BF16 (2026-12-13, user asked; in progress)
+### Q34 plan: higher-precision engram, Q8_0 and BF16 (2026-12-13, user asked; done, results below)
 
 The 64 GB container makes a bigger engram possible. Production's `per_layer_token_embd` is Q5_0 (14.1 GB pinned). The alternatives are Q8_0 (~21.8 GB) and BF16 (~41 GB).
 The user has read that the engram's precision makes a big difference; we expect it to be small. The engram is only looked up, not multiplied, and decode speed should not change either way.
@@ -722,3 +723,44 @@ The user has read that the engram's precision makes a big difference; we expect 
 - **Measure:** the BF16-engram build is the KLD reference. KLD of the Q8_0 engram and of production's Q5_0 against it shows what the engram quantisation actually costs. Speed is checked only if quality moves.
 - **RAM if BF16 is adopted:** ~41 GB pinned plus ~3 GB plus the 8 GB cache needs `MemoryMax` ~56G, which a 64 GB container barely fits (it would want ~80 GB). Q8_0 fits within 32G.
 - **Side note:** on 2026-12-11 AtomicChat replaced its root GGUFs with "v6" builds (a shared-expert update plus a separate Repair LoRA). Production is the pre-v6 single-file AD-Q4_K_M (sha 3081f7). Not acted on: the user's call is to stay on the 1.8 edit.
+
+### Q34: engram precision, BF16 vs Q8_0 vs Q5_0 (2026-12-14): Q8_0 a small quality gain at no speed cost, user's call
+
+**Build.** The BF16 n-gram table came from the AtomicChat 1.8 BF16 safetensors (shards 1-11 and 33, sha-checked, 43.9 GB).
+`scripts/qwen4/q34-build-ple.sh` runs wisp's converter `--ple-only` at `bf16` and `q8_0` through `q34-convert-ple.py`.
+That wrapper keeps only the `ple_embedding` tensors, because the partial checkout breaks the converter's merged-pair checks.
+The outputs are 41.0 GB and 21.8 GB. `q34-split-prod.py` splits production into an engram-free base (24.5 GB) plus its Q5_0 engram (14.1 GB).
+That split is verified byte-identical to production across all 912 tensors. On 64 sampled rows, the new engram matches production's.
+The relative RMS error against BF16 is 4.2 % for Q5_0 and 0.53 % for Q8_0, and the 9 engram KVs are identical. The download was deleted after the check.
+Every arm runs as `-m base --ple <engram>`, so the engram is the only lever.
+
+**Quality.** Driver `scripts/qwen4/run-q34-kld.sh` (Q31 method at 32x512 tokens) and `run-q34-floor.sh`. Data: `results/q34-kld.csv`. BF16 engram = reference.
+
+| Engram | Mean KLD | p99 | p99.9 | Same top token | PPL ratio |
+|---|---|---|---|---|---|
+| BF16 vs itself (noise floor) | 0.000000 | 0.000 | 0.000 | 100.0 % | 1.000 |
+| Q8_0 | **0.0098** ± 0.0006 | 0.21 | 0.76 | 98.25 ± 0.15 % | 1.0017 ± 0.0019 |
+| Q5_0 (production) | **0.0139** ± 0.0008 | 0.29 | 0.81 | 98.02 ± 0.15 % | 1.0005 ± 0.0024 |
+
+The runs are bit-exact, so both gaps are real. In scale, the Q5_0 engram costs ~0.014 KLD, against ~0.105 for the whole Q4_K_M quant vs BF16 (AtomicChat's figure).
+It is about the same size as the fork-vs-mainline gap (Q18, 0.0099). Perplexity does not move for either.
+Q8_0 recovers only ~30 % of the gap, even though its weight error is 8x smaller, so the engram's KLD is not proportional to its RMS error.
+The "big difference" claim does not hold here: the next-token pick changes on ~2 % of tokens, and perplexity is unchanged.
+
+**Speed** (`run-q28-v552.sh`, serve command, `--cache-ram 1024`, same day, 3 reps per depth). Data: `results/q28-v552-ple-q8.csv` and `results/q28-v552-ple-q5.csv`.
+
+| | Q5_0 engram (control) | Q8_0 engram |
+|---|---|---|
+| decode 16k / 96k (t/s) | 72.43 / 58.87 | 72.45 / 58.87 |
+| prefill 16k / 96k (t/s) | 1152.8 / 1064.2 | 1149.2 / 1064.2 |
+| anon+shmem after 96k fill | 17.4 GB | 25.1 GB |
+| VRAM, card 0/1 | 15,615 / 14,389 | 15,629 / 14,403 |
+
+Speed is identical, and image and summary replies match. Peak 65 °C.
+Side finding: both arms decode 58.9 t/s at 96k, against 55.3 in the banked Q28 control (09-12, production single file, 24 GB container).
+Today's same-command arms differ from it in two ways: the split loading (base + `--ple`) and the bigger container. Which one gives the +6.5 % at 96k is not tested; re-check it on the live service before claiming it.
+
+**RAM to adopt.** Q8_0 is +7.7 GB pinned. Service peak in real use (sampler, 12-14 Dec) is ~27 GB anon+shmem, so it would reach ~35 GB and needs `MemoryMax` ~40G (container 64 GB).
+BF16 would add +27 GB, reaching ~54 GB, which is too close to the 64 GB container. Not recommended.
+Files kept in `/root/qwen4/atomic/q34/` (98 GB: base, BF16, Q8_0, Q5_0 engrams) pending the user's call; 25 GB free on `/`.
+
