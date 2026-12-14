@@ -1,0 +1,6 @@
+bf16 rc=0 40960920160 bytes
+Writing:   0%|          | 0.00/41.0G [00:00<?, ?byte/s]Writing: 100%|██████████| 41.0G/41.0G [17:23<00:00, 39.2Mbyte/s]Writing: 100%|██████████| 41.0G/41.0G [17:24<00:00, 39.2Mbyte/s]
+INFO:hf-to-gguf:Model successfully exported to /root/qwen4/atomic/q34/ple-AD-bf16.gguf
+q8_0 rc=0 21760490080 bytes
+Writing:   0%|          | 0.00/21.8G [00:00<?, ?byte/s]Writing: 100%|██████████| 21.8G/21.8G [17:01<00:00, 21.3Mbyte/s]Writing: 100%|██████████| 21.8G/21.8G [17:01<00:00, 21.3Mbyte/s]
+INFO:hf-to-gguf:Model successfully exported to /root/qwen4/atomic/q34/ple-AD-q8_0.gguf

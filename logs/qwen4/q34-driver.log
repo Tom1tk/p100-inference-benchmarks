@@ -1,0 +1,6 @@
+--- ref-bf16 rc=0, peak 57C, RAM 42996 MB ---
+--- q8_0 rc=0, peak 55C, RAM 23661 MB ---
+--- q5_0 rc=0, peak 57C, RAM 15976 MB ---
+label  mean_kld  p99_kld   p999_kld  same_top_pct  ppl       ppl_ref
+q8_0   0.009824  0.207915  0.757742  98.248        1.642656  1.639817
+q5_0   0.013912  0.290039  0.809616  98.015        1.640660  1.639817

@@ -1,0 +1,48 @@
+INFO:hf-to-gguf:Loading model: q34-stage
+WARNING:hf-to-gguf:Failed to load model config from /root/qwen4/atomic/q34-stage: The checkpoint you are trying to load has model type `qwen4_moe` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date.
+
+You can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Transformers from source with the command `pip install git+https://github.com/huggingface/transformers.git`
+WARNING:hf-to-gguf:Trying to load config.json instead
+INFO:hf-to-gguf:Model architecture: Qwen4MoeForConditionalGeneration
+WARNING:hf-to-gguf:Failed to load model config from /root/qwen4/atomic/q34-stage: The checkpoint you are trying to load has model type `qwen4_moe` but Transformers does not recognize this architecture. This could be because of an issue with the checkpoint, or because your version of Transformers is out of date.
+
+You can update Transformers with the command `pip install --upgrade transformers`. If this does not work, and the checkpoint is very new, then there may not be a release version that supports this model yet. In this case, you can get the most up-to-date code by installing Transformers from source with the command `pip install git+https://github.com/huggingface/transformers.git`
+WARNING:hf-to-gguf:Trying to load config.json instead
+INFO:hf-to-gguf:gguf: loading model weight map from 'model.safetensors.index.json'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00001-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00002-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00003-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00004-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00005-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00006-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00007-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00008-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00009-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00010-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00011-of-00033.safetensors'
+INFO:hf-to-gguf:gguf: indexing model part 'model-00033-of-00033.safetensors'
+q34: kept 131 of 621 tensors
+INFO:gguf.gguf_writer:gguf: This GGUF file is for Little Endian only
+INFO:hf-to-gguf:Exporting model...
+INFO:hf-to-gguf:per_layer_token_embd.weight,      torch.bfloat16 --> BF16, shape = {128, 160003584}
+INFO:hf-to-gguf:Set meta model
+INFO:hf-to-gguf:Set model parameters
+INFO:hf-to-gguf:gguf: context length = 1048576
+INFO:hf-to-gguf:gguf: embedding length = 2048
+INFO:hf-to-gguf:gguf: head count = 16
+INFO:hf-to-gguf:gguf: key-value head count = 2
+WARNING:hf-to-gguf:Unknown RoPE type: default
+INFO:hf-to-gguf:gguf: rope scaling type = NONE
+INFO:hf-to-gguf:gguf: mrope sections: [11, 11, 10, 0]
+INFO:hf-to-gguf:gguf: rope theta = 10000000
+INFO:hf-to-gguf:gguf: rms norm epsilon = 1e-06
+INFO:hf-to-gguf:gguf: expert count = 256
+INFO:hf-to-gguf:gguf: experts used count = 8
+INFO:hf-to-gguf:gguf: file type = 32
+INFO:hf-to-gguf:gguf: expert feed forward length = 512
+INFO:hf-to-gguf:gguf: expert shared feed forward length = 512
+INFO:hf-to-gguf:Set model quantization version
+INFO:gguf.gguf_writer:Writing the following files:
+INFO:gguf.gguf_writer:/root/qwen4/atomic/q34/ple-AD-bf16.gguf: n_tensors = 1, total_size = 41.0G
+Writing:   0%|          | 0.00/41.0G [00:00<?, ?byte/s]Writing: 100%|██████████| 41.0G/41.0G [17:23<00:00, 39.2Mbyte/s]Writing: 100%|██████████| 41.0G/41.0G [17:24<00:00, 39.2Mbyte/s]
+INFO:hf-to-gguf:Model successfully exported to /root/qwen4/atomic/q34/ple-AD-bf16.gguf
