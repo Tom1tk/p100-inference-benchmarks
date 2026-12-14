@@ -15,7 +15,8 @@ Tensor split with the fork's in-kernel P2P AllReduce, no MTP.
 ```
 GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 /root/wisp-v552/build-p100/bin/llama-server \
-  -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M.gguf \
+  -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-no-ple.gguf \
+  --ple /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-ple-Q8_0.gguf \
   -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
   -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
   -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 8192 \
@@ -23,7 +24,7 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
   --jinja --host 0.0.0.0 --port 8080
 ```
 
-- systemd: `MemoryMax=32G` (container 64 GB since 2026-12-12), `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
+- systemd: `MemoryMax=40G` (Q8_0 engram since 2026-12-14, Q34; container 64 GB, user budget ~44 GB of the host's 88), `MemorySwapMax=0`, `Restart=on-failure`. f16 KV (quantised KV rejected, Q26/Q26b).
 - `qwen4-atomic-serve.service` (text only, `-c 204800`, Q24) is the disabled alternative; the two conflict.
 **Headline numbers** (this command, 200 W):
 
@@ -39,11 +40,12 @@ GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID \
 | Opencode web bench (3 stages) | 799 s, 3/3, 62.0 t/s average decode, 97.8 % cache hits | Q23 |
 | Max context | 128k with vision (card 0 has ~410 MiB left); 200k text only | Q25, Q24 |
 | VRAM after a 96k fill, card 0 / 1 | 15.6 / 14.4 GB | Q28 |
-| Host RAM (anon + shmem) | ~16.4 GB at 16k, ~17.5 GB at 96k, against an 18 GB cap | Q28, Q31 |
+| Host RAM (anon + shmem) | ~24.0 GB at 16k, ~25.1 GB at 96k with the Q8_0 engram (+8 GB host prompt cache in use), against a 40 GB cap | Q34 |
+| Engram | Q8_0 (KLD 0.0098 vs a BF16 engram; Q5_0 was 0.0139); no speed cost | Q34 |
 | Peak temperature | ~65 °C | Q25, Q31 |
 
 **Open items:**
-- Q34 done (2026-12-14): engram precision. Q5_0 → BF16 is a real but small gap (KLD 0.014, same top 98.0 %, PPL unchanged); Q8_0 closes 30 % of it (0.0098). No speed cost. Q8_0 would need `MemoryMax` ~40G. Awaiting the user's call.
+- Q34 done (2026-12-14): engram precision. Q5_0 → BF16 is a real but small gap (KLD 0.014, same top 98.0 %, PPL unchanged); Q8_0 closes 30 % of it (0.0098). No speed cost. ADOPTED (user, 2026-12-14): Q8_0 engram, `MemoryMax=40G`.
 - Q32 done (rejected): Q4_0 routed experts give flat decode, +3 % prefill, −1.1 GB VRAM per card, KLD 0.041. Files deleted 2026-12-10.
 - RAM upgrade done 2026-12-12 (Q33): `--cache-ram 8192`, `MemoryMax=32G`. Not yet re-measured: real-use cache hit rate and the 96k depth arm under the new cap.
 - 220 W, after the user's plug-meter check.
@@ -724,7 +726,7 @@ The user has read that the engram's precision makes a big difference; we expect 
 - **RAM if BF16 is adopted:** ~41 GB pinned plus ~3 GB plus the 8 GB cache needs `MemoryMax` ~56G, which a 64 GB container barely fits (it would want ~80 GB). Q8_0 fits within 32G.
 - **Side note:** on 2026-12-11 AtomicChat replaced its root GGUFs with "v6" builds (a shared-expert update plus a separate Repair LoRA). Production is the pre-v6 single-file AD-Q4_K_M (sha 3081f7). Not acted on: the user's call is to stay on the 1.8 edit.
 
-### Q34: engram precision, BF16 vs Q8_0 vs Q5_0 (2026-12-14): Q8_0 a small quality gain at no speed cost, user's call
+### Q34: engram precision, BF16 vs Q8_0 vs Q5_0 (2026-12-14): Q8_0 ADOPTED, a small quality gain at no speed cost
 
 **Build.** The BF16 n-gram table came from the AtomicChat 1.8 BF16 safetensors (shards 1-11 and 33, sha-checked, 43.9 GB).
 `scripts/qwen4/q34-build-ple.sh` runs wisp's converter `--ple-only` at `bf16` and `q8_0` through `q34-convert-ple.py`.
@@ -763,4 +765,9 @@ Today's same-command arms differ from it in two ways: the split loading (base + 
 **RAM to adopt.** Q8_0 is +7.7 GB pinned. Service peak in real use (sampler, 12-14 Dec) is ~27 GB anon+shmem, so it would reach ~35 GB and needs `MemoryMax` ~40G (container 64 GB).
 BF16 would add +27 GB, reaching ~54 GB, which is too close to the 64 GB container. Not recommended.
 Files kept in `/root/qwen4/atomic/q34/` (98 GB: base, BF16, Q8_0, Q5_0 engrams) pending the user's call; 25 GB free on `/`.
+
+**Adopted (user, 2026-12-14).** Both units now run `-m …AD-Q4_K_M-no-ple.gguf --ple …AD-ple-Q8_0.gguf` with `MemoryMax=40G` (text unit not run).
+The user's RAM budget is about half the host's 88 GB, which rules out BF16. Smoke test passed: correct reply, service at 23.4 GB right after load.
+Deleted: the Q5_0 and BF16 engram files and the KLD reference (disk 77 GB free). The original single-file `AD-Q4_K_M.gguf` (38.6 GB, Q5_0 engram inside) is kept as the rollback.
+Context from model cards (self-reported, unverified): Unsloth finds a Q8_0 engram ~6 % lower mean KLD than IQ4_NL on UD-Q4_K_XL, and BF16 no better than Q8_0 against the full BF16 model. No card isolates the engram as Q34 does.
 
