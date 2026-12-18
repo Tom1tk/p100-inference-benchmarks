@@ -6,7 +6,8 @@
 inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing changed in its config). Wanted build: the
 AtomicChat Uncensored edit.
 
-**Status:** setup. Engine building; no model on disk yet.
+**Status:** setup. Engine building at `af0cdb0`; downloading Meta's INT4 GGUF + DFlash-2 drafter (user pick while the
+uncensored GGUFs are pending) to `/root/glimmer/meta-int4` via `scripts/glimmer/fetch-meta-int4.sh`.
 
 ## The model
 
@@ -26,6 +27,19 @@ What this means here:
   where Qwen4 reads ~3B active. Rough ceiling at 732 GB/s per card is low tens of t/s. To be measured.
 - **KV is tiny.** Only 13 layers hold full-context KV, at 2 heads: about 13 KB/token at f16, so 128k context is ~1.7 GB
   (plus a fixed 2048-token window on the SWA layers). Long context is cheap in VRAM.
+
+## Why it's worth a look (Meta's numbers, xhigh)
+
+| | Glimmer 1.5 | Qwen4-35B-A3B |
+|---|---:|---:|
+| Artificial Analysis Intelligence Index v5.0.2 | **34** | 25 |
+| Output tokens per task (AA) | **66.2K** | 205.1K |
+| DeepSWE v1.1 | **74.1** | 63.0 |
+| AutomationBench | **65.0** | 57.9 |
+
+About a third of the tokens per task, so a slower decode doesn't mean slower end-to-end answers. Meta's INT4 is
+quantisation-aware-distilled from BF16 (Meta: ~2.0 % average accuracy loss for INT4, 1.3 % for NVFP4); W4A16 on hardware
+without INT8 activation support, which is our case.
 
 ## Releases
 
@@ -53,8 +67,9 @@ AtomicChat tested mainline llama.cpp `af0cdb0a1e50` (2026-12-18). Built the same
 - Text support (`muse-glimmer` arch) and vision (PR #35153, merged 2026-12-18) are in that commit.
 - PR #35154 (`--cache-type-k-swa/-v-swa`, separate KV types for SWA layers) is still open; only needed for Meta's
   4-bit-KV recipe.
-- Mainline has `--spec-type draft-dflash` and `draft-dflash2`. Which one Meta's drafter is still needs checking
-  (DFlash v1 is excluded on this rig; DFlash2 is in scope).
+- Mainline has `--spec-type draft-dflash` and `draft-dflash2`. Meta's README calls its drafter **DFlash-2** (~2.8B,
+  5 layers, W4A16 INT4), which is in scope here (DFlash v1 is excluded). Its getting-started command uses
+  `--spec-type draft-dflash`; which type mainline wants for this file needs checking on load.
 
 Upstream recommended run (AtomicChat):
 
@@ -66,4 +81,5 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
 
 ## Log
 
-- 2026-12-18: track opened. Qwen4 service stopped (idle). Engine build started. Uncensored GGUFs not yet published.
+- 2026-12-18: track opened. Qwen4 service stopped (idle). Engine build started. Uncensored GGUFs not yet published;
+  user chose Meta INT4 + DFlash-2 drafter for now.
