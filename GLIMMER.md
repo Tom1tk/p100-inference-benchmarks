@@ -6,8 +6,8 @@
 inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing changed in its config). Wanted build: the
 AtomicChat Uncensored edit.
 
-**Status:** setup. Engine building at `af0cdb0`; downloading Meta's INT4 GGUF + DFlash-2 drafter (user pick while the
-uncensored GGUFs are pending) to `/root/glimmer/meta-int4` via `scripts/glimmer/fetch-meta-int4.sh`.
+**Status:** speed runs. Meta INT4 + DFlash-2 drafter + mmproj downloaded (sha ok) to `/root/glimmer/meta-int4`.
+GL1 (`-sm layer`, 16k): **14.0 t/s decode, 301 t/s prefill**, coherent output. `-sm tensor` and the drafter arm next.
 
 ## The model
 
@@ -71,6 +71,14 @@ AtomicChat tested mainline llama.cpp `af0cdb0a1e50` (2026-12-18). Built the same
   5 layers, W4A16 INT4), which is in scope here (DFlash v1 is excluded). Its getting-started command uses
   `--spec-type draft-dflash`; which type mainline wants for this file needs checking on load.
 
+Local patches needed on the P100 (uncommitted in the worktree):
+
+- `ggml-cuda/internal-ops.cu`: `immintrin.h` → `xmmintrin.h` (nvcc 12.0 + gcc 12 AMX intrinsics build error).
+- `ggml-cuda/norm.cu`: `__launch_bounds__(block_size)` on `rms_norm_f32`. Without it the fused RMS-norm kernel's
+  1024-thread launch needs more registers than sm_60 has: `too many resources requested for launch` at first compute.
+- `-sm tensor`: the default NCCL allreduce (NCCL 2.18.3) dies with `CUDA driver is a stub library` (no stub is installed);
+  `GGML_CUDA_ALLREDUCE=internal` switches to ggml's own allreduce.
+
 Upstream recommended run (AtomicChat):
 
 ```
@@ -83,3 +91,10 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
 
 - 2026-12-18: track opened. Qwen4 service stopped (idle). Engine build started. Uncensored GGUFs not yet published;
   user chose Meta INT4 + DFlash-2 drafter for now.
+- 2026-12-18 GL1/GL2 (first try): both aborted at first compute, `too many resources requested for launch` in fused
+  `rms_norm_mul_f32`. Fixed with the `__launch_bounds__` patch above.
+- 2026-12-18 GL1 `-sm layer`, c 131072, 16k prompt (`results/gl-gl1-layer.csv`): prefill 301.5 t/s cold, decode
+  14.00/14.00/14.01 t/s, VRAM 9.9 + 10.2 GB, peak 66 °C, anon 3.0 GB. Smoke answers coherent (391, Canberra).
+  Bandwidth-bound as expected (~16 GB of weights per token).
+- 2026-12-18 GL2 `-sm tensor`: NCCL allreduce crash (`CUDA driver is a stub library`); rerun with
+  `GGML_CUDA_ALLREDUCE=internal`.

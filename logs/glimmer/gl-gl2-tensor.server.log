@@ -1,0 +1,65 @@
+0.00.063.777 I srv  llama_server: initializing ...
+0.00.063.798 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.066.498 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.068.719 I srv    load_model: loading model '/root/glimmer/meta-int4/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf'
+0.00.682.181 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.686.324 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.06.971.234 W resolve_fused_ops: layer 0 is assigned to device Meta() but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.06.971.238 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.07.149.049 I cmn          init: llama threadpool init, n_threads = 14
+/root/glimmer-llama.cpp/ggml/src/ggml-cuda/ggml-cuda.cu:115: CUDA error
+0.07.243.770 E CUDA error: unhandled cuda error (run with NCCL_DEBUG=INFO for details)
+0.07.243.776 E   current device: 1, in function ggml_backend_cuda_comm_allreduce_nccl at /root/glimmer-llama.cpp/ggml/src/ggml-cuda/ggml-cuda.cu:1585
+0.07.243.776 E   ncclAllReduce(tensors[i]->data, tensors[i]->data, ne, nccl_type, ncclSum, comm_ctx->comms[i], cuda_ctx->stream())
+[New LWP 336348]
+[New LWP 336347]
+[New LWP 336346]
+[New LWP 336345]
+[New LWP 336300]
+[New LWP 336299]
+[New LWP 336298]
+[New LWP 336297]
+[New LWP 336296]
+[New LWP 336295]
+[New LWP 336294]
+[New LWP 336293]
+[New LWP 336292]
+[New LWP 336291]
+[New LWP 336290]
+[New LWP 336289]
+[New LWP 336288]
+[New LWP 336287]
+[New LWP 336284]
+[New LWP 336279]
+[New LWP 336278]
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x000076ceb2710913 in __GI___wait4 (pid=336349, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x000076ceb2710913 in __GI___wait4 (pid=336349, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x000076ceb3586253 in ggml_print_backtrace () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#2  0x000076ceb35863fb in ggml_abort () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#3  0x000076cea56a4d77 in ggml_cuda_error(char const*, char const*, char const*, int, char const*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#4  0x000076cea56adf03 in ggml_backend_cuda_comm_allreduce_nccl(ggml_backend_cuda_comm_context*, ggml_tensor**) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#5  0x000076ceb35c1ce5 in ggml_backend_meta_graph_compute(ggml_backend*, ggml_cgraph*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#6  0x000076ceb35aa9c0 in ggml_backend_sched_graph_compute_async () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#7  0x000076ceb18c80ac in llama_context::graph_compute(ggml_cgraph*, bool) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#8  0x000076ceb18cb1dd in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#9  0x000076ceb18d7986 in llama_context::decode(llama_batch_ext const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#10 0x000076ceb22d478e in common_init_from_params(common_params&, bool) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-common.so.1
+#11 0x000076ceb3025394 in server_context_impl::load_model(common_params&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#12 0x000076ceb2f1df9e in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#13 0x000076ceb2f1f630 in llama_server(int, char**) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#14 0x000076ceb262a1ca in __libc_start_call_main (main=main@entry=0x61c8acc862d0 <main>, argc=argc@entry=29, argv=argv@entry=0x7fff38b135b8) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#15 0x000076ceb262a28b in __libc_start_main_impl (main=0x61c8acc862d0 <main>, argc=29, argv=0x7fff38b135b8, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7fff38b135a8) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#16 0x000061c8acc86305 in _start ()
+[Inferior 1 (process 336266) detached]
