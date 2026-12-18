@@ -1,7 +1,8 @@
 # CLAUDE.md
 
 Benchmark repo for serving the best model possible on a dual Tesla P100 rig, fastest at the best quality.
-Current model: **Qwen4-35B-A3B** ([QWEN4.md](QWEN4.md)); each model has its own doc, listed in [README.md](README.md).
+Current model: **Qwen4-35B-A3B** ([QWEN4.md](QWEN4.md)), inference halted 2026-12-18 (service stopped, do not restart unasked) while
+[Muse Glimmer 1.5](GLIMMER.md) and [Mistral 5 Nano](MISTRAL5-NANO.md) are tried; each model has its own doc, listed in [README.md](README.md).
 **Read [RUNBOOK.md](RUNBOOK.md) before running anything.** This file only
 restates the rules that must never be re-derived from context.
 
