@@ -102,3 +102,8 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
 - 2026-12-18 GL2b `-sm tensor`, `GGML_CUDA_ALLREDUCE=internal` (fell back to butterfly), same settings
   (`results/gl-gl2-tensor-int.csv`): prefill 345.9 t/s, decode 22.42/22.45/22.43 t/s (**+60 % vs layer**), VRAM
   9.0 + 9.0 GB, peak 66 °C, anon 2.1 GB. Smoke coherent. Tensor split wins.
+- 2026-12-18 GL3 `-sm tensor` + Meta DFlash-2 drafter (`--spec-type draft-dflash --spec-draft-n-max 15 -ngld 999`):
+  drafter loads (block_size 16, n_extract 5) then aborts at the first target ubatch:
+  `ggml-backend-meta.cpp:587 GGML_ASSERT(src_ss[0].axis != GGML_BACKEND_SPLIT_AXIS_0)` (DFlash target-feature
+  extraction hits a per-row op on a row-split tensor). Mainline limitation; DFlash + tensor split not usable at
+  `af0cdb0`. Next: drafter on `-sm layer` (needs ≥1.6× over 14.0 to beat tensor's 22.4).

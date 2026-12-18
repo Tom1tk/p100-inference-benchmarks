@@ -1,0 +1,10 @@
+./scripts/glimmer/run-gl.sh: line 25: 339082 Aborted                 CUDA_DEVICE_ORDER=PCI_BUS_ID $BIN -m $M --load-mode none --fit off -sm $SM -ngl 999 -fa on -ub 1024 -b 2048 --jinja -c $C -kvu --cache-ram 1024 ${EXTRA:-} --host 127.0.0.1 --port 8090 -np 1 > $L.server.log 2>&1
+SERVER DIED
+#12 0x00007f8463b1df9e in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#13 0x00007f8463b1f630 in llama_server(int, char**) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#14 0x00007f846322a1ca in __libc_start_call_main (main=main@entry=0x5a56cfb742d0 <main>, argc=argc@entry=37, argv=argv@entry=0x7fffc5a2b218) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#15 0x00007f846322a28b in __libc_start_main_impl (main=0x5a56cfb742d0 <main>, argc=37, argv=0x7fffc5a2b218, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7fffc5a2b208) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#16 0x00005a56cfb74305 in _start ()
+[Inferior 1 (process 339082) detached]

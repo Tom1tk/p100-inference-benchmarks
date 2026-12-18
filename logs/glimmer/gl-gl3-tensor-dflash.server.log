@@ -1,0 +1,71 @@
+0.00.063.952 I srv  llama_server: initializing ...
+0.00.063.968 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.066.251 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.068.512 I srv    load_model: loading model '/root/glimmer/meta-int4/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf'
+0.00.717.904 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.722.907 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.06.422.916 W internal AllReduce init failed (n_devices != 2?); falling back to meta-backend butterfly
+0.06.438.776 W resolve_fused_ops: layer 0 is assigned to device Meta() but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.06.438.780 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.06.609.873 I cmn          init: llama threadpool init, n_threads = 14
+0.06.773.132 I common_speculative_init_result: loading draft model '/root/glimmer/meta-int4/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf'
+0.07.164.280 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.07.170.056 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.07.990.059 W internal AllReduce init failed (n_devices != 2?); falling back to meta-backend butterfly
+0.07.990.068 W internal AllReduce init failed (n_devices != 2?); falling back to meta-backend butterfly
+0.07.994.063 W resolve_fused_ops: layer 0 is assigned to device Meta() but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.07.994.067 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.08.072.556 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 131072, kv_unified = 'true'
+0.08.072.597 I common_speculative_impl_draft_dflash: adding speculative implementation 'draft-dflash2'
+0.08.072.600 I common_speculative_impl_draft_dflash: - n_max=15, n_min=0, p_min=0.00
+0.08.072.600 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5
+0.08.073.227 I init: DFlash target features via device buffer
+/root/glimmer-llama.cpp/ggml/src/ggml-backend-meta.cpp:587: GGML_ASSERT(src_ss[0].axis != GGML_BACKEND_SPLIT_AXIS_0) failed
+[New LWP 339141]
+[New LWP 339115]
+[New LWP 339114]
+[New LWP 339113]
+[New LWP 339112]
+[New LWP 339111]
+[New LWP 339110]
+[New LWP 339109]
+[New LWP 339108]
+[New LWP 339107]
+[New LWP 339106]
+[New LWP 339105]
+[New LWP 339104]
+[New LWP 339103]
+[New LWP 339098]
+[New LWP 339095]
+[New LWP 339094]
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007f8463310913 in __GI___wait4 (pid=339265, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x00007f8463310913 in __GI___wait4 (pid=339265, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x00007f846416c253 in ggml_print_backtrace () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#2  0x00007f846416c3fb in ggml_abort () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#3  0x00007f846419ab7b in ggml_backend_meta_get_split_state(ggml_backend_meta_simple_tensor_container&, ggml_tensor const*, bool)::{lambda()#1}::operator()() const () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#4  0x00007f846419652a in ggml_backend_meta_get_split_state(ggml_backend_meta_simple_tensor_container&, ggml_tensor const*, bool) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#5  0x00007f84641a04f8 in ggml_backend_meta_buffer_init_tensor_impl(ggml_backend_meta_simple_tensor_container&, ggml_tensor*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#6  0x00007f8464184694 in ggml_gallocr_alloc_graph () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#7  0x00007f846418ffad in ggml_backend_sched_alloc_graph () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#8  0x00007f84624cb1a9 in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#9  0x00007f84624d7986 in llama_context::decode(llama_batch_ext const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#10 0x00007f8462ed4046 in common_context_can_seq_rm(llama_context*) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-common.so.1
+#11 0x00007f8463c25b75 in server_context_impl::load_model(common_params&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#12 0x00007f8463b1df9e in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#13 0x00007f8463b1f630 in llama_server(int, char**) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#14 0x00007f846322a1ca in __libc_start_call_main (main=main@entry=0x5a56cfb742d0 <main>, argc=argc@entry=37, argv=argv@entry=0x7fffc5a2b218) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#15 0x00007f846322a28b in __libc_start_main_impl (main=0x5a56cfb742d0 <main>, argc=37, argv=0x7fffc5a2b218, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7fffc5a2b208) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#16 0x00005a56cfb74305 in _start ()
+[Inferior 1 (process 339082) detached]
