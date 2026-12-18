@@ -7,7 +7,7 @@ inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing ch
 AtomicChat Uncensored edit.
 
 **Status:** speed runs. Meta INT4 + DFlash-2 drafter + mmproj downloaded (sha ok) to `/root/glimmer/meta-int4`.
-GL1 (`-sm layer`, 16k): **14.0 t/s decode, 301 t/s prefill**, coherent output. `-sm tensor` and the drafter arm next.
+Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). DFlash-2 drafter arm next.
 
 ## The model
 
@@ -77,7 +77,8 @@ Local patches needed on the P100 (uncommitted in the worktree):
 - `ggml-cuda/norm.cu`: `__launch_bounds__(block_size)` on `rms_norm_f32`. Without it the fused RMS-norm kernel's
   1024-thread launch needs more registers than sm_60 has: `too many resources requested for launch` at first compute.
 - `-sm tensor`: the default NCCL allreduce (NCCL 2.18.3) dies with `CUDA driver is a stub library` (no stub is installed);
-  `GGML_CUDA_ALLREDUCE=internal` switches to ggml's own allreduce.
+  `GGML_CUDA_ALLREDUCE=internal` avoids it (internal init also fails on this rig and falls back to the meta-backend
+  butterfly allreduce, which works).
 
 Upstream recommended run (AtomicChat):
 
@@ -98,3 +99,6 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
   Bandwidth-bound as expected (~16 GB of weights per token).
 - 2026-12-18 GL2 `-sm tensor`: NCCL allreduce crash (`CUDA driver is a stub library`); rerun with
   `GGML_CUDA_ALLREDUCE=internal`.
+- 2026-12-18 GL2b `-sm tensor`, `GGML_CUDA_ALLREDUCE=internal` (fell back to butterfly), same settings
+  (`results/gl-gl2-tensor-int.csv`): prefill 345.9 t/s, decode 22.42/22.45/22.43 t/s (**+60 % vs layer**), VRAM
+  9.0 + 9.0 GB, peak 66 °C, anon 2.1 GB. Smoke coherent. Tensor split wins.
