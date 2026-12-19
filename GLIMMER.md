@@ -7,7 +7,7 @@ inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing ch
 AtomicChat Uncensored edit.
 
 **Status:** speed runs. Meta INT4 + DFlash-2 drafter + mmproj downloaded (sha ok) to `/root/glimmer/meta-int4`.
-Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). DFlash-2 drafter arm next.
+Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). DFlash-2 drafter parked (4.1 t/s, see GL4c). Next: 96k depth on tensor.
 
 ## The model
 
@@ -107,3 +107,14 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
   `ggml-backend-meta.cpp:587 GGML_ASSERT(src_ss[0].axis != GGML_BACKEND_SPLIT_AXIS_0)` (DFlash target-feature
   extraction hits a per-row op on a row-split tensor). Mainline limitation; DFlash + tensor split not usable at
   `af0cdb0`. Next: drafter on `-sm layer` (needs ≥1.6× over 14.0 to beat tensor's 22.4).
+- 2026-12-18 GL4 `-sm layer` + drafter: loads (11.3 + 11.8 GB), then CUDA OOM on card 1 at the first generation in
+  `ggml_cuda_mul_mat_cublas` (VMM pool). sm_60 has no dp4a, so batched quantized matmuls dequantize to f16 for cuBLAS;
+  the 16-token verify batch through the 202k-vocab output head needs GBs of scratch.
+- 2026-12-18 GL4b + `-devd CUDA0` (drafter on card 0): same OOM on card 1 (target verify graph).
+- 2026-12-19 GL4c + `-devd CUDA0 -ts 60,40` (`results/gl-gl4c-layer-dflash-ts60.csv`): runs, smoke coherent, but
+  **decode 4.12/3.98/4.15 t/s vs 14.0 without the drafter** (prefill 218 vs 301). Acceptance 20-27 %, mean
+  accepted length ~4 of 16. The batch-16 verify takes the cuBLAS dequant path on Pascal and costs far more than
+  the tokens it saves. VRAM 14.8 + 14.9 GB.
+  **Parked (rule zero):** a smaller `--spec-draft-n-max` (≤ 7, staying on MMVQ) can't plausibly beat tensor's
+  22.4 with ~21 % acceptance on layer split, and tensor + DFlash is blocked by the GL3 assert. Re-open only if
+  mainline fixes DFlash under `-sm tensor`.

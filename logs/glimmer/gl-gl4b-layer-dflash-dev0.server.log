@@ -1,0 +1,100 @@
+0.00.064.577 I srv  llama_server: initializing ...
+0.00.064.592 I cmn  common_param: common_params_print_info: verbosity = 3 (adjust with the `-lv N` CLI arg)
+0.00.066.921 W srv  server_setup: security: no API key is set and CORS allows all origins (see https://github.com/ggml-org/llama.cpp/pull/25655)
+0.00.069.277 I srv    load_model: loading model '/root/glimmer/meta-int4/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf'
+0.00.717.234 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.00.722.625 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.03.925.898 W resolve_fused_ops: layer 0 is assigned to device CUDA0 but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.03.925.903 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.04.531.678 I cmn          init: llama threadpool init, n_threads = 14
+0.04.674.628 I common_speculative_init_result: loading draft model '/root/glimmer/meta-int4/dflash-Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf'
+0.04.984.364 W load: setting token '<|message|>' (200023) attribute to USER_DEFINED (16), old attributes: 8
+0.04.987.628 W load: setting token '<|start|>' (200022) attribute to USER_DEFINED (16), old attributes: 8
+0.05.342.627 W resolve_fused_ops: layer 0 is assigned to device CUDA0 but Flash Attention over K/V rows is assigned to device CPU (usually due to missing support)
+0.05.342.632 W resolve_fused_ops: Flash Attention over K/V rows not supported, set to disabled
+0.05.441.591 I srv    load_model: initializing, n_slots = 1, n_ctx_slot = 131072, kv_unified = 'true'
+0.05.441.621 I common_speculative_impl_draft_dflash: adding speculative implementation 'draft-dflash2'
+0.05.441.622 I common_speculative_impl_draft_dflash: - n_max=15, n_min=0, p_min=0.00
+0.05.441.623 I common_speculative_impl_draft_dflash: - block_size=16, mask_token_id=201818, n_extract=5
+0.05.441.913 I init: DFlash target features via device buffer
+0.05.507.414 I srv    load_model: prompt sharing between slots is disabled: single slot
+0.05.515.328 W srv          init: chat template supports preserving reasoning, it is enabled by default (may use more tokens, disable via --no-reasoning-preserve)
+0.05.515.382 I srv  server_run_i: model loaded
+0.05.515.977 I srv  server_on_li: listening on http://localhost:8090
+0.10.024.084 I slot       select: id  0 | task -1 | selected slot by LRU, n_tokens = 0, t_last = -1
+0.10.024.379 I slot launch_slot_: id  0 | task 0 | processing task, is_child = 0
+0.13.597.172 I slot print_timing: id  0 | task 0 | prompt processing, n_tokens =    168, progress = 0.98, t =   3.17 s / 52.96 tokens per second
+/root/glimmer-llama.cpp/ggml/src/ggml-cuda/ggml-cuda.cu:115: CUDA error
+0.14.339.902 E CUDA error: out of memory
+0.14.339.907 E   current device: 1, in function alloc at /root/glimmer-llama.cpp/ggml/src/ggml-cuda/ggml-cuda.cu:756
+0.14.339.907 E   cuMemCreate(&handle, reserve_size, &prop, 0)
+[New LWP 341156]
+[New LWP 341155]
+[New LWP 341154]
+[New LWP 341153]
+[New LWP 341152]
+[New LWP 341151]
+[New LWP 341150]
+[New LWP 341149]
+[New LWP 341148]
+[New LWP 341147]
+[New LWP 341146]
+[New LWP 341145]
+[New LWP 341144]
+[New LWP 341099]
+[New LWP 341098]
+[New LWP 341021]
+[New LWP 340995]
+[New LWP 340994]
+[New LWP 340993]
+[New LWP 340992]
+[New LWP 340991]
+[New LWP 340990]
+[New LWP 340989]
+[New LWP 340988]
+[New LWP 340987]
+[New LWP 340986]
+[New LWP 340985]
+[New LWP 340984]
+[New LWP 340983]
+[New LWP 340980]
+[New LWP 340975]
+[New LWP 340974]
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <https://debuginfod.ubuntu.com>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib/x86_64-linux-gnu/libthread_db.so.1".
+0x00007cda03510913 in __GI___wait4 (pid=341173, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+warning: 30	../sysdeps/unix/sysv/linux/wait4.c: No such file or directory
+#0  0x00007cda03510913 in __GI___wait4 (pid=341173, stat_loc=0x0, options=0, usage=0x0) at ../sysdeps/unix/sysv/linux/wait4.c:30
+30	in ../sysdeps/unix/sysv/linux/wait4.c
+#1  0x00007cda043b9253 in ggml_print_backtrace () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#2  0x00007cda043b93fb in ggml_abort () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#3  0x00007cd9f64a4d77 in ggml_cuda_error(char const*, char const*, char const*, int, char const*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#4  0x00007cd9f64b787e in ggml_cuda_pool_vmm::alloc(unsigned long, unsigned long*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#5  0x00007cd9f64f17cb in ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context&, ggml_tensor const*, ggml_tensor const*, ggml_tensor*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#6  0x00007cd9f64f068e in ggml_cuda_mul_mat_cublas(ggml_backend_cuda_context&, ggml_tensor const*, ggml_tensor const*, ggml_tensor*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#7  0x00007cd9f64f2b41 in ggml_cuda_mul_mat(ggml_backend_cuda_context&, ggml_tensor const*, ggml_tensor const*, ggml_tensor*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#8  0x00007cd9f64f53ca in ggml_cuda_op_mul_mat(ggml_backend_cuda_context&, ggml_tensor*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#9  0x00007cd9f64b393a in ggml_backend_cuda_graph_compute(ggml_backend*, ggml_cgraph*) () from /root/glimmer-llama.cpp/build-p100/bin/libggml-cuda.so.1
+#10 0x00007cda043dd9c0 in ggml_backend_sched_graph_compute_async () from /root/glimmer-llama.cpp/build-p100/bin/libggml-base.so.1
+#11 0x00007cda026c80ac in llama_context::graph_compute(ggml_cgraph*, bool) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#12 0x00007cda026cb1dd in llama_context::process_ubatch(llama_ubatch const&, llm_graph_type, llama_memory_context_i*, ggml_status&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#13 0x00007cda026d7986 in llama_context::decode(llama_batch_ext const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama.so.1
+#14 0x00007cda03df5e2c in std::_Function_handler<void (), server_context_impl::decode(int&, int)::{lambda()#1}>::_M_invoke(std::_Any_data const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#15 0x00007cda03da14e6 in server_queue::yield_to_queue(std::function<void ()>&&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#16 0x00007cda03e10f40 in server_context_impl::decode(int&, int) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#17 0x00007cda03e12c1e in server_context_impl::update_slots() () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#18 0x00007cda03da2135 in server_queue::start_loop(long) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#19 0x00007cda03d1eda6 in server_run(common_params&, int, char**, server_role&, server_run_opts const&) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#20 0x00007cda03d1f630 in llama_server(int, char**) () from /root/glimmer-llama.cpp/build-p100/bin/libllama-server-impl.so
+#21 0x00007cda0342a1ca in __libc_start_call_main (main=main@entry=0x5984b8afa2d0 <main>, argc=argc@entry=39, argv=argv@entry=0x7ffd1d76dc68) at ../sysdeps/nptl/libc_start_call_main.h:58
+warning: 58	../sysdeps/nptl/libc_start_call_main.h: No such file or directory
+#22 0x00007cda0342a28b in __libc_start_main_impl (main=0x5984b8afa2d0 <main>, argc=39, argv=0x7ffd1d76dc68, init=<optimized out>, fini=<optimized out>, rtld_fini=<optimized out>, stack_end=0x7ffd1d76dc58) at ../csu/libc-start.c:360
+warning: 360	../csu/libc-start.c: No such file or directory
+#23 0x00005984b8afa305 in _start ()
+[Inferior 1 (process 340962) detached]
