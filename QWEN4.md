@@ -771,3 +771,10 @@ The user's RAM budget is about half the host's 88 GB, which rules out BF16. Smok
 Deleted: the Q5_0 and BF16 engram files and the KLD reference (disk 77 GB free). The original single-file `AD-Q4_K_M.gguf` (38.6 GB, Q5_0 engram inside) is kept as the rollback.
 Context from model cards (self-reported, unverified): Unsloth finds a Q8_0 engram ~6 % lower mean KLD than IQ4_NL on UD-Q4_K_XL, and BF16 no better than Q8_0 against the full BF16 model. No card isolates the engram as Q34 does.
 
+
+## 2026-12-18/19: paused for Glimmer, resumed
+
+`qwen4-atomic-vision` was stopped (idle) on 2026-12-18 to free both cards for the [Glimmer 1.5](GLIMMER.md) track, and
+restarted by hand on 2026-12-19 with its config unchanged; still disabled at boot. Glimmer was closed and not adopted
+(22.4 / 21.4 t/s decode vs Qwen4's 72.2 / 55.3, stock alignment). **User rule (2026-12-19): Qwen4 is replaced only by a
+model that is uncensored and faster.**

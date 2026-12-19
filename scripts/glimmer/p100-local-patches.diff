@@ -1,0 +1,27 @@
+diff --git a/ggml/src/ggml-cuda/internal-ops.cu b/ggml/src/ggml-cuda/internal-ops.cu
+index 62ac0ce1..358f082d 100644
+--- a/ggml/src/ggml-cuda/internal-ops.cu
++++ b/ggml/src/ggml-cuda/internal-ops.cu
+@@ -8,7 +8,7 @@
+ #include <thread>
+ 
+ #if defined(__x86_64__) || defined(_M_X64)
+-#include <immintrin.h>
++#include <xmmintrin.h> // P100 rig: nvcc 12.0 chokes on gcc 12 amxtileintrin via immintrin; _mm_pause is SSE
+ #elif defined(_M_ARM64)
+ #include <intrin.h>
+ #endif
+diff --git a/ggml/src/ggml-cuda/norm.cu b/ggml/src/ggml-cuda/norm.cu
+index b1f136cf..ece71d3a 100644
+--- a/ggml/src/ggml-cuda/norm.cu
++++ b/ggml/src/ggml-cuda/norm.cu
+@@ -139,7 +139,8 @@ struct rms_norm_convert_dst {
+ // x and dst are float or nv_bfloat16, mul is float, add is float or the type of x
+ // T_convert block_q8_1: also write dst as q8_1 rows in the MMVQ src1 layout, same bits as quantize_q8_1
+ template <typename T, int block_size, int vpt, bool do_vec, bool do_multiply = false, bool do_add = false, bool do_scale = false, typename T_add = float, typename T_convert = void>
+-static __global__ void rms_norm_f32(const T *     x,
++// P100 rig: __launch_bounds__ caps registers so 1024-thread launches fit sm_60
++static __global__ void __launch_bounds__(block_size) rms_norm_f32(const T *     x,
+                                     T *           dst,
+                                     const int     ncols,
+                                     const int     nchannels,

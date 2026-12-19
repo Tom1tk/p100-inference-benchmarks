@@ -2,14 +2,58 @@
 
 ## Summary
 
-**What this is.** A new model track (user call, 2026-12-18): try Meta's Muse Glimmer 1.5 30B on the P100 pair. Qwen4
-inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing changed in its config). Wanted build: the
-AtomicChat Uncensored edit.
+**What this is.** A model track (user call, 2026-12-18): Meta's Muse Glimmer 1.5 30B on the P100 pair. Qwen4 inference
+was halted for it and **resumed 2026-12-19** (`qwen4-atomic-vision` started by hand, config unchanged, still disabled at boot).
 
-**Status:** speed runs. Meta INT4 + DFlash-2 drafter + mmproj downloaded (sha ok) to `/root/glimmer/meta-int4`.
-Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). 96k: **21.4 t/s decode, 271 t/s prefill** (GL5), 9.0 GB per card, 70 °C. DFlash-2 drafter parked (GL4c).
-For scale: Qwen4-35B-A3B (MoE, 3B active) does 55.2 / 1039 at 96k (Q19); Glimmer is dense, so ~2.6x slower decode,
-~3.8x slower prefill, for Meta's claimed AA index 34 vs 25 and ~3x fewer tokens per task.
+**Status: closed 2026-12-19, not adopted.** Glimmer works on the rig (Meta INT4, tensor split) at **22.4 t/s decode at
+16k and 21.4 t/s at 96k**, but Qwen4-35B-A3B does 72.2 / 55.3. **User rule (2026-12-19): a model replaces Qwen4 only
+if it is uncensored and faster.** Meta's INT4 is neither (stock alignment, ~2.6x slower decode). The AtomicChat
+Uncensored GGUFs (not yet published) would be the same dense 30B, so the same speed class; even a Q3 can't close a
+2.6x gap. Re-open only for a build that is both uncensored and faster than Qwen4 at 96k.
+
+### Results (2026-12-18/19, 200 W cap, both cards, c 131072, `-fa on -ub 1024 -b 2048 -kvu`)
+
+| Run | Config | Depth | Prefill t/s | Decode t/s | VRAM per card | Peak | Verdict |
+|---|---|---:|---:|---:|---|---:|---|
+| GL1 | `-sm layer` | 16k | 301.5 | 14.00 | 9.9 / 10.2 GB | 66 °C | works |
+| GL2 | `-sm tensor`, NCCL | — | — | — | — | — | NCCL crash |
+| **GL2b** | **`-sm tensor`, `GGML_CUDA_ALLREDUCE=internal`** | 16k | **345.9** | **22.43** | 9.0 / 9.0 GB | 66 °C | **best, +60 % vs layer** |
+| GL3 | tensor + DFlash-2 drafter | — | — | — | — | — | meta-backend assert |
+| GL4 / 4b | layer + drafter (± `-devd CUDA0`) | — | — | — | — | — | CUDA OOM card 1 |
+| GL4c | layer + drafter, `-devd CUDA0 -ts 60,40` | 16k | 218.3 | 4.12 | 14.8 / 14.9 GB | 65 °C | 3.4x slower, parked |
+| **GL5** | **tensor, internal allreduce** | 96k | **270.7** | **21.38** | 9.0 / 9.0 GB | 70 °C | -4.5 % vs 16k |
+
+Decode is the mean of 3 reps (spread ≤ 0.03 t/s); prefill is the cold rep. Every run's smoke test answered
+correctly (391, Canberra) with ~1.3-1.7k reasoning chars at default reasoning effort.
+
+Against Qwen4-35B-A3B on this rig (QWEN4.md, AtomicChat 1.8 edit + MTP): decode 72.2 / 55.3 t/s at 16k / 96k vs
+22.4 / 21.4, prefill ~3.8x slower at 96k. Meta's claimed ~3x fewer tokens per task (AA) would only partly offset that,
+and the real-task web bench was not run (rule zero: it could not change the outcome under the user's faster+uncensored rule).
+
+### What was learned (carries over to any future model on this engine)
+
+- **Mainline `af0cdb0` needs two local patches on sm_60** (`scripts/glimmer/p100-local-patches.diff`, applied
+  uncommitted in `/root/glimmer-llama.cpp`):
+  1. `ggml-cuda/internal-ops.cu`: `immintrin.h` -> `xmmintrin.h`. nvcc 12.0 + gcc 12 fail on the AMX intrinsics.
+  2. `ggml-cuda/norm.cu`: `__launch_bounds__(block_size)` on `rms_norm_f32`. Without it the fused RMS-norm's
+     1024-thread launch needs more registers than sm_60 has (`too many resources requested for launch` at first compute).
+- **`-sm tensor` needs `GGML_CUDA_ALLREDUCE=internal`.** The default NCCL 2.18.3 allreduce fails with
+  `CUDA driver is a stub library` (no stub library is installed). ggml's internal allreduce also fails to init here
+  and falls back to the meta-backend butterfly, which works and is what produced the numbers above.
+- **Tensor split beat layer split by 60 % on a dense model** (22.4 vs 14.0), with less VRAM per card.
+- **DFlash-2 is a loss on Pascal.** Under `-sm tensor` it asserts (`ggml-backend-meta.cpp:587`, per-row op on a
+  row-split tensor during target-feature extraction). Under `-sm layer` the 16-token verify batch takes the cuBLAS
+  f16-dequant path (sm_60 has no dp4a, so no MMQ), needs GBs of scratch on the card holding the 202k-vocab output
+  head (OOM until `-ts 60,40`), and costs far more than it saves: 4.1 t/s at 20-27 % acceptance (mean accepted
+  length ~4 of 16). Smaller `--spec-draft-n-max` was not tried (parked, rule zero).
+- Long context is cheap: KV is ~13 KB/token (13 global layers x 2 KV heads); 128k used ~1.8 GB in total.
+
+### Files
+
+- Weights: `/root/glimmer/meta-int4/` (INT4-Q4_K 15.7 GB, dflash drafter 1.9 GB, mmproj 1.7 GB; sha256 verified,
+  `fetch.log`). Kept for now; ~19 GB that can be deleted on request.
+- Engine: `/root/glimmer-llama.cpp` (worktree of `/root/mainline-llama.cpp`, `af0cdb0`, `build-p100`).
+- Driver: `scripts/glimmer/run-gl.sh`; results `results/gl-*.csv`; logs `logs/glimmer*`.
 
 ## The model
 
@@ -124,7 +168,7 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
   prefill 270.7 t/s cold (96097 tok, ~6 min), decode 21.32/21.39/21.43 t/s (-4.5 % vs 16k), VRAM 9.0 + 9.0 GB,
   peak 70 °C, anon 2.1 GB. Smoke coherent. ~6.5 GB free per card: room for the mmproj and more context.
 
-Serve candidate (not installed as a service yet):
+Serve command used for GL5 (never installed as a service; Glimmer closed 2026-12-19):
 
 ```
 GGML_CUDA_ALLREDUCE=internal CUDA_DEVICE_ORDER=PCI_BUS_ID /root/glimmer-llama.cpp/build-p100/bin/llama-server \
@@ -132,3 +176,5 @@ GGML_CUDA_ALLREDUCE=internal CUDA_DEVICE_ORDER=PCI_BUS_ID /root/glimmer-llama.cp
   -fa on -ub 1024 -b 2048 --jinja -c 131072 -kvu --cache-ram 1024 -np 1 \
   --temp 1.0 --top-p 0.95 --top-k 64
 ```
+- 2026-12-19: **closed, not adopted.** User: switch back to Qwen4; replace it only with an uncensored model that is
+  also faster. Glimmer (Meta INT4) is neither. `qwen4-atomic-vision` restarted by hand.
