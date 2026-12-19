@@ -1,0 +1,17 @@
+{
+  "name": "p5-glimmer-uncen",
+  "version": "1.0.0",
+  "description": "p5-glimmer-uncen - Express website about p5-glimmer-uncen, served on http://localhost:4005",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "express": "^5.3.0"
+  }
+}

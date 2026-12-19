@@ -1,0 +1,106 @@
+=== preflight ===
+GPUs: 2 | hottest card: 50C | site :4005 | server :8105 | proxy :8205
+=== starting server: p5-glimmer-uncen ===
+CUDA_VISIBLE_DEVICES=0\,1 /root/glimmer-llama.cpp/build-p100/bin/llama-server -m /root/glimmer/atomic-uncen/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf --host 127.0.0.1 --port 8105 -ngl 99 -fa 1 -t 8 -ctk f16 -ctv f16 -sm tensor -c 131072 --jinja --load-mode none --fit off -ub 1024 -b 2048 -kvu -np 1 --cache-ram 4096 --temp 1.0 --top-p 0.95 --top-k 64 
+NOTE: model load takes 4-8 min with no output. This is not a hang.
+=== server healthy after 10s ===
+=== stage 1 ===
+stage 1: 431s (exit 0)
+=== stage 2 ===
+stage 2: 759s (exit 0)
+=== stage 3 ===
+stage 3: 384s (exit 0)
+=== finished in 1588s | ok | peak 70C ===
+{
+  "label": "p5-glimmer-uncen",
+  "engine": "glimmer",
+  "model": "/root/glimmer/atomic-uncen/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf",
+  "site_port": 4005,
+  "total_task_seconds": 1588.0,
+  "stage_seconds": {
+    "3": 384,
+    "2": 759,
+    "1": 431
+  },
+  "overall": {
+    "requests": 33,
+    "prompt_tokens": 35652,
+    "generated_tokens": 29900,
+    "cached_tokens": 890751,
+    "cache_hit_rate": 0.9615,
+    "prefill_tps": {
+      "avg": 145.85,
+      "min": 40.96,
+      "max": 335.61,
+      "n": 33
+    },
+    "decode_tps": {
+      "avg": 21.2,
+      "min": 20.89,
+      "max": 21.78,
+      "n": 33
+    }
+  },
+  "stages": {
+    "1": {
+      "requests": 14,
+      "prompt_tokens": 11840,
+      "generated_tokens": 7919,
+      "cached_tokens": 157027,
+      "cache_hit_rate": 0.9299,
+      "prefill_tps": {
+        "avg": 155.58,
+        "min": 42.41,
+        "max": 335.61,
+        "n": 14
+      },
+      "decode_tps": {
+        "avg": 21.43,
+        "min": 21.21,
+        "max": 21.78,
+        "n": 14
+      }
+    },
+    "2": {
+      "requests": 7,
+      "prompt_tokens": 17923,
+      "generated_tokens": 14671,
+      "cached_tokens": 185818,
+      "cache_hit_rate": 0.912,
+      "prefill_tps": {
+        "avg": 178.47,
+        "min": 58.91,
+        "max": 300.5,
+        "n": 7
+      },
+      "decode_tps": {
+        "avg": 21.16,
+        "min": 20.98,
+        "max": 21.35,
+        "n": 7
+      }
+    },
+    "3": {
+      "requests": 12,
+      "prompt_tokens": 5889,
+      "generated_tokens": 7310,
+      "cached_tokens": 547906,
+      "cache_hit_rate": 0.9894,
+      "prefill_tps": {
+        "avg": 115.46,
+        "min": 40.96,
+        "max": 260.31,
+        "n": 12
+      },
+      "decode_tps": {
+        "avg": 20.97,
+        "min": 20.89,
+        "max": 21.07,
+        "n": 12
+      }
+    }
+  }
+}
+
+Site should now be live at http://localhost:4005 (systemd unit p5-glimmer-uncen.service)
+active

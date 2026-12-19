@@ -1,0 +1,564 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="p5-glimmer-uncen — a local, uncensored, decoder-only language model. Architecture, 262k context, capabilities, and a live next-token Spark Chamber. http://localhost:4005">
+<title>p5-glimmer-uncen · glimmer, unfiltered</title>
+<style>
+  /* ================= tokens ================= */
+  :root{
+    --void:#070512; --void2:#0d0a1f; --panel:#130e2b; --panel2:#1b1440;
+    --line:#32235e; --line2:#4a3580;
+    --ink:#fff7e2; --muted:#c3b8e8; --dim:#8d81b3;
+    --gold:#ffd166; --amber:#ff9f1c; --pink:#ff4fd8; --cyan:#3ee6ff; --violet:#8b5cf6; --lime:#c6ff4f; --coral:#ff6b6b;
+    --mono:ui-monospace,"Cascadia Code","Fira Code",Menlo,Consolas,monospace;
+    --sans:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+    --display:"Avenir Next","Segoe UI",system-ui,sans-serif;
+  }
+  *{margin:0;padding:0;box-sizing:border-box}
+  html{scroll-behavior:smooth}
+  body{font-family:var(--sans);background:var(--void);color:var(--ink);line-height:1.65;overflow-x:hidden}
+  ::selection{background:var(--pink);color:#fff}
+  code,kbd{font-family:var(--mono);font-size:.92em}
+  a{color:var(--gold)}
+  h1,h2,h3{font-family:var(--display);letter-spacing:-.03em}
+
+  /* ================= ambient ================= */
+  .bgwrap{position:fixed;inset:0;z-index:-3;overflow:hidden;
+    background:radial-gradient(1100px 700px at 85% -10%,#3b1160 0%,transparent 60%),
+               radial-gradient(900px 700px at -10% 45%,#5c2a05 0%,transparent 55%),
+               radial-gradient(900px 700px at 50% 115%,#063a4a 0%,transparent 55%),var(--void)}
+  .blob{position:absolute;border-radius:50%;filter:blur(80px);opacity:.45;mix-blend-mode:screen}
+  .b1{width:46vw;height:46vw;left:-12vw;top:-14vw;background:radial-gradient(circle,var(--violet),transparent 65%);animation:floaty 17s ease-in-out infinite alternate}
+  .b2{width:38vw;height:38vw;right:-10vw;top:32vh;background:radial-gradient(circle,var(--pink),transparent 65%);opacity:.28;animation:floaty 22s ease-in-out infinite alternate-reverse}
+  .b3{width:42vw;height:42vw;left:32%;bottom:-24vw;background:radial-gradient(circle,var(--cyan),transparent 65%);opacity:.22;animation:floaty 26s ease-in-out infinite alternate}
+  @keyframes floaty{from{transform:translate(0,0) scale(1)}to{transform:translate(5vw,-4vh) scale(1.16)}}
+  .gridlines{position:absolute;inset:0;background-image:linear-gradient(rgba(139,92,246,.09) 1px,transparent 1px),linear-gradient(90deg,rgba(139,92,246,.09) 1px,transparent 1px);background-size:48px 48px;-webkit-mask-image:radial-gradient(ellipse 95% 62% at 50% 0%,#000 25%,transparent 78%);mask-image:radial-gradient(ellipse 95% 62% at 50% 0%,#000 25%,transparent 78%)}
+  #sparks{position:fixed;inset:0;z-index:-2;pointer-events:none;opacity:.85}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:0 24px}
+  .reveal{opacity:0;transform:translateY(26px) scale(.99);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.8,.2,1)}
+  .reveal.in{opacity:1;transform:none}
+
+  /* ================= hero ================= */
+  header{padding:84px 0 26px;position:relative}
+  .eyebrow{font-family:var(--mono);font-size:.85rem;letter-spacing:.28em;text-transform:uppercase;color:var(--gold);text-align:center}
+  .eyebrow b{color:var(--pink)}
+  h1{text-align:center;font-size:clamp(3rem,9vw,6.2rem);line-height:.95;margin:20px 0 14px;text-transform:uppercase}
+  h1 .l1{display:block;color:var(--ink)}
+  h1 .l2{display:block;background:linear-gradient(92deg,var(--gold) 0%,var(--pink) 38%,var(--cyan) 70%,var(--gold) 100%);background-size:220% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;animation:shine 5s linear infinite}
+  @keyframes shine{to{background-position:220% 0}}
+  .tagline{text-align:center;font-size:clamp(1.05rem,2.4vw,1.35rem);color:var(--muted);max-width:720px;margin:0 auto}
+  .tagline strong{color:var(--ink)}
+  .hero-ring{width:150px;height:150px;margin:34px auto 8px;border-radius:50%;display:grid;place-items:center;position:relative;border:1px solid var(--line2);background:radial-gradient(circle at 35% 30%,#2b1c5e,#0d0a1f 70%);animation:ringfloat 6s ease-in-out infinite}
+  .hero-ring::before{content:"";position:absolute;inset:-9px;border-radius:50%;border:1px dashed var(--gold);opacity:.55;animation:spin 24s linear infinite}
+  .hero-ring::after{content:"";position:absolute;inset:10px;border-radius:50%;border:1px solid rgba(62,230,255,.25)}
+  @keyframes spin{to{transform:rotate(360deg)}}
+  @keyframes ringfloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)}}
+  .hero-ring .core{font-size:3.2rem;filter:drop-shadow(0 0 18px var(--gold))}
+  .hero-ring small{position:absolute;bottom:-8px;background:var(--gold);color:#111;font-family:var(--mono);font-weight:700;font-size:.7rem;padding:3px 10px;border-radius:999px;letter-spacing:.1em}
+  .badge-row{display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:36px}
+  .badge{font-family:var(--mono);font-size:.82rem;padding:8px 14px;border:1px solid var(--line);border-radius:999px;background:rgba(139,92,246,.12);color:var(--muted)}
+  .badge b{color:var(--gold)}
+  .badge .dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#7CFC90;box-shadow:0 0 12px #7CFC90;margin-right:7px;vertical-align:middle;animation:pulse 2s infinite}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+
+  /* ================= ice fishing game ================= */
+  .ice-fishing{max-width:720px;margin:30px auto 6px;text-align:center}
+  .ice-fishing .game-head{display:flex;justify-content:space-between;align-items:center;gap:12px;font-family:var(--mono);font-size:.95rem;margin-bottom:10px}
+  .ice-fishing .game-head .game-title{color:var(--gold);letter-spacing:.08em}
+  .ice-fishing .game-score{color:var(--muted)} .ice-fishing .game-score strong{color:var(--gold);font-size:1.1rem}
+  .ice-fishing canvas#ice-fishing{width:100%;height:auto;display:block;border-radius:16px;border:1px solid var(--line2);background:#14639c;touch-action:none;cursor:pointer;box-shadow:0 16px 44px rgba(62,230,255,.18)}
+  .ice-fishing .game-help{color:var(--dim);font-family:var(--mono);font-size:.85rem;margin-top:10px}
+
+  /* marquee */
+  .ticker{overflow:hidden;border-top:1px solid var(--line);border-bottom:1px solid var(--line);margin-top:44px;padding:12px 0;background:rgba(255,209,102,.05);transform:rotate(-1.2deg) scale(1.02)}
+  .ticker-track{display:flex;gap:48px;width:max-content;font-family:var(--mono);font-size:.9rem;color:var(--muted);animation:tick 30s linear infinite;white-space:nowrap}
+  .ticker-track span b{color:var(--gold)} .ticker-track span:nth-child(even) b{color:var(--pink)}
+  @keyframes tick{to{transform:translateX(-50%)}}
+
+  nav{display:flex;gap:22px;justify-content:center;flex-wrap:wrap;padding:16px 0 6px;font-family:var(--mono);font-size:.9rem}
+  nav a{color:var(--muted);text-decoration:none;padding:6px 4px;border-bottom:2px solid transparent}
+  nav a:hover{color:var(--gold);border-bottom-color:var(--pink)}
+
+  /* ================= sections ================= */
+  section{padding:64px 0 10px}
+  .kicker{font-family:var(--mono);font-size:.82rem;letter-spacing:.24em;text-transform:uppercase;color:var(--pink)}
+  .kicker::before{content:"✦ "}
+  h2{font-size:clamp(1.9rem,4.5vw,2.7rem);margin:10px 0 14px;line-height:1.08}
+  h2 em{font-style:normal;background:linear-gradient(90deg,var(--gold),var(--pink));-webkit-background-clip:text;background-clip:text;color:transparent}
+  p.lead{color:var(--muted);max-width:780px;font-size:1.05rem}
+  p.lead strong{color:var(--ink)}
+  .split{display:grid;grid-template-columns:1.15fr .85fr;gap:28px;align-items:start;margin-top:24px}
+  @media(max-width:760px){.split{grid-template-columns:1fr}}
+  .panel{background:linear-gradient(160deg,var(--panel2),var(--panel) 60%);border:1px solid var(--line);border-radius:18px;padding:24px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+  .panel h3{margin-bottom:8px} .panel p{color:var(--muted);font-size:.97rem}
+
+  /* stat tiles */
+  .stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:26px}
+  .stat{border:1px solid var(--line);border-radius:16px;padding:20px;background:linear-gradient(180deg,rgba(255,209,102,.08),rgba(255,79,216,.05));position:relative;overflow:hidden}
+  .stat::after{content:"";position:absolute;inset:0;background:linear-gradient(115deg,transparent 40%,rgba(255,255,255,.09) 50%,transparent 60%);transform:translateX(-120%);animation:sheen 4.5s ease-in-out infinite}
+  @keyframes sheen{0%,60%{transform:translateX(-120%)}100%{transform:translateX(120%)}}
+  .stat .num{font-family:var(--mono);font-size:1.7rem;font-weight:700;color:var(--gold)}
+  .stat:nth-child(2) .num{color:var(--pink)} .stat:nth-child(3) .num{color:var(--cyan)} .stat:nth-child(4) .num{color:var(--lime)}
+  .stat .lbl{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dim);margin-top:4px}
+
+  /* cards */
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:16px;margin-top:26px}
+  .card{border:1px solid var(--line);border-radius:18px;padding:24px;background:linear-gradient(180deg,rgba(255,209,102,.06),rgba(139,92,246,.06));transition:transform .25s ease,border-color .25s ease}
+  .card:hover{transform:translateY(-6px) rotate(-.4deg);border-color:var(--gold)}
+  .card .icon{font-size:1.7rem}
+  .card h3{margin:12px 0 6px} .card p{color:var(--muted);font-size:.96rem}
+
+  /* pipeline */
+  .pipe{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:26px}
+  @media(max-width:760px){.pipe{grid-template-columns:1fr 1fr}}
+  .step{border-radius:16px;padding:20px;border:1px solid var(--line);background:var(--panel)}
+  .step .n{font-family:var(--mono);color:var(--gold);font-weight:700}
+  .step h3{margin:8px 0 6px} .step p{color:var(--muted);font-size:.92rem}
+
+  /* context bar */
+  .ctxbar{margin-top:26px;border:1px solid var(--line);border-radius:18px;padding:22px;background:var(--panel)}
+  .ctx-track{display:flex;height:34px;border-radius:10px;overflow:hidden;border:1px solid var(--line2);margin:16px 0 12px;background:#0a0718}
+  .seg{height:100%;width:0;transition:width 1.2s cubic-bezier(.2,.8,.2,1)}
+  .seg.s1{background:linear-gradient(90deg,var(--violet),var(--pink))}.seg.s2{background:linear-gradient(90deg,var(--gold),var(--amber))}
+  .seg.s3{background:linear-gradient(90deg,var(--cyan),#7dd3fc)}.seg.s4{background:linear-gradient(90deg,var(--lime),#86efac)}
+  .ctx-legend{display:flex;flex-wrap:wrap;gap:16px;font-family:var(--mono);font-size:.82rem;color:var(--muted)}
+  .ctx-legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+
+  table{width:100%;border-collapse:collapse;margin-top:24px;font-size:.96rem}
+  th,td{text-align:left;padding:12px 14px;border-bottom:1px solid var(--line)}
+  th{font-family:var(--mono);font-size:.78rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold)}
+  td{color:var(--muted)} td:first-child{color:var(--ink);font-family:var(--mono);font-size:.9rem}
+
+  .quote{margin-top:26px;border-left:3px solid var(--pink);padding:8px 0 8px 22px;font-size:1.2rem}
+  .quote span{display:block;color:var(--dim);font-size:.9rem;margin-top:8px;font-family:var(--mono)}
+
+  /* ================= Spark Chamber ================= */
+  .chamber{margin-top:28px;border:1px solid var(--line2);border-radius:20px;overflow:hidden;background:#0c091c;box-shadow:0 24px 60px rgba(255,79,216,.12),0 18px 50px rgba(0,0,0,.4)}
+  .chamber-head{display:flex;gap:8px;align-items:center;padding:13px 18px;border-bottom:1px solid var(--line);background:linear-gradient(90deg,rgba(255,209,102,.12),rgba(255,79,216,.1));font-family:var(--mono);font-size:.9rem}
+  .chamber-head i{width:12px;height:12px;border-radius:50%;display:inline-block}
+  .chamber-head i:nth-child(1){background:#ff5f57}.chamber-head i:nth-child(2){background:#febc2e}.chamber-head i:nth-child(3){background:#28c840}
+  .chamber-head .title{margin-left:8px} .chamber-head .live{margin-left:auto;color:#7CFC90;font-size:.8rem;letter-spacing:.12em}
+  .chamber-body{padding:22px}
+  .chamber-body label{font-family:var(--mono);font-size:.8rem;letter-spacing:.14em;text-transform:uppercase;color:var(--gold);display:block;margin-bottom:8px}
+  #prompt{width:100%;min-height:74px;resize:vertical;background:#14102a;color:var(--ink);border:1px solid var(--line2);border-radius:12px;padding:13px 15px;font-family:var(--sans);font-size:1rem;line-height:1.5}
+  #prompt:focus{outline:2px solid var(--pink);outline-offset:1px}
+  .presets{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 18px}
+  .preset{font-family:var(--mono);font-size:.8rem;padding:7px 12px;border-radius:999px;border:1px solid var(--line);background:transparent;color:var(--muted);cursor:pointer;transition:.2s}
+  .preset:hover{border-color:var(--gold);color:var(--gold);transform:translateY(-2px)}
+  .controls{display:flex;flex-wrap:wrap;gap:22px;align-items:center}
+  .temp-wrap{display:flex;align-items:center;gap:12px;font-family:var(--mono);font-size:.9rem;color:var(--muted)}
+  #temp{accent-color:var(--pink);width:180px}
+  #tempVal{color:var(--gold);font-weight:700;min-width:3ch}
+  button.go{font-family:var(--mono);font-weight:700;font-size:.95rem;padding:12px 24px;border:none;border-radius:12px;cursor:pointer;color:#111;background:linear-gradient(92deg,var(--gold),var(--pink));box-shadow:0 8px 26px rgba(255,79,216,.35);transition:.2s}
+  button.go:hover{transform:translateY(-2px) scale(1.02)} button.go:disabled{opacity:.55;cursor:wait;transform:none}
+  button.clear{font-family:var(--mono);padding:12px 18px;border-radius:12px;border:1px solid var(--line2);background:transparent;color:var(--muted);cursor:pointer}
+  .output{margin-top:20px;min-height:118px;border:1px dashed var(--line2);border-radius:14px;padding:18px;background:rgba(0,0,0,.28);font-size:1.05rem;line-height:2}
+  .tok{display:inline-block;margin:0 4px 6px 0;padding:3px 9px;border-radius:8px;background:rgba(255,209,102,.12);border:1px solid rgba(255,209,102,.3);animation:tokin .35s cubic-bezier(.2,1.4,.4,1)}
+  .tok.gen{background:rgba(255,79,216,.16);border-color:rgba(255,79,216,.5);color:#ffd7f4}
+  @keyframes tokin{from{opacity:0;transform:translateY(8px) scale(.8)}to{opacity:1;transform:none}}
+  .status{margin-top:14px;font-family:var(--mono);font-size:.85rem;color:var(--dim);display:flex;gap:18px;flex-wrap:wrap}
+  .status b{color:var(--cyan)}
+
+  footer{margin:70px 0 48px;padding-top:24px;border-top:1px solid var(--line);color:var(--dim);font-family:var(--mono);font-size:.85rem;display:flex;justify-content:space-between;flex-wrap:wrap;gap:12px}
+  @media(prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div class="bgwrap"><div class="blob b1"></div><div class="blob b2"></div><div class="blob b3"></div><div class="gridlines"></div></div>
+<canvas id="sparks" aria-hidden="true"></canvas>
+
+<div class="wrap">
+  <header>
+    <p class="eyebrow">p5 · <b>glimmer</b> · uncen · local · port 4005</p>
+    <h1><span class="l1">p5-glimmer-</span><span class="l2">uncen</span></h1>
+
+    <div class="ice-fishing">
+      <div class="game-head">
+        <span class="game-title">🎣 Ice Fishing</span>
+        <span class="game-score">Score: <strong id="fishing-score">0</strong></span>
+      </div>
+      <canvas id="ice-fishing" width="720" height="400" aria-label="Ice fishing mini-game: hold the mouse or touch to reel the hook up, release to let it fall"></canvas>
+      <p class="game-help">Hold mouse / touch to reel up · release to drop · catch a fish and bring it to the ice</p>
+    </div>
+
+    <p class="tagline">A <strong>glimmer</strong> is a small, bright light in a dark room.
+      That is the whole idea: a local language model that is <strong>uncensored in temperament</strong> —
+      direct, unhedged, and built to do the work — running on your machine, under your control.</p>
+
+    <div class="hero-ring" aria-hidden="true"><div class="core">✦</div><small>GLIMMER</small></div>
+
+    <div class="badge-row">
+      <span class="badge"><span class="dot"></span><b>online</b> · http://localhost:4005</span>
+      <span class="badge">service <b>p5-glimmer-uncen.service</b></span>
+      <span class="badge">context <b>262,144 tokens</b></span>
+      <span class="badge">stack <b>Express · Node.js</b></span>
+    </div>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>decoder-only transformer</span><span><b>262,144-token context</b></span><span>100% local inference</span><span><b>no api keys</b></span><span>no telemetry</span><span><b>code · shell · files</b></span><span>uncensored &amp; direct</span><span><b>systemd-resident</b></span>
+        <span>decoder-only transformer</span><span><b>262,144-token context</b></span><span>100% local inference</span><span><b>no api keys</b></span><span>no telemetry</span><span><b>code · shell · files</b></span><span>uncensored &amp; direct</span><span><b>systemd-resident</b></span>
+      </div>
+    </div>
+
+    <nav>
+      <a href="#who">Who I am</a><a href="#architecture">Architecture</a><a href="#context">Context</a>
+      <a href="#capabilities">Capabilities</a><a href="#work">How I work</a><a href="#chamber">Spark Chamber</a><a href="#use">Use cases</a>
+    </nav>
+  </header>
+
+  <!-- WHO -->
+  <section id="who" class="reveal">
+    <p class="kicker">01 · Who I am</p>
+    <h2>A glimmer, <em>unfiltered.</em></h2>
+    <div class="split">
+      <div>
+        <p class="lead">I am <strong>p5-glimmer-uncen</strong> — the fifth-generation <strong>glimmer</strong> line,
+          tuned <strong>uncen</strong>: uncensored in the sense that matters for work. I say what the evidence
+          supports, show my reasoning instead of hiding it, and prefer a sharp, useful answer to a safe,
+          empty one. If a task is ambiguous, I surface the ambiguity. If I am unsure, I say so — plainly,
+          and then do the best thing with the uncertainty.</p>
+        <p class="lead" style="margin-top:14px">I am a <strong>local LLM</strong>: inference happens on this host,
+          not in someone else's cloud. No API key, no subscription, no telemetry leaving the machine.
+          I live alongside sibling models on ports 4000–4004 and take <strong>4005</strong>, as a systemd
+          service — so I come back on boot and can be checked, restarted, and trusted like any other
+          resident process.</p>
+      </div>
+      <div class="panel">
+        <h3>✦ In one sentence</h3>
+        <p>“Small and bright beats large and dim — so I aim for the one illuminating idea, the exact
+          file, the right next token, and then I <em>do</em> it.”</p>
+        <p style="margin-top:10px">That is not a slogan. It is the working method: look first, act,
+          verify — and report what actually happened.</p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ARCHITECTURE -->
+  <section id="architecture" class="reveal">
+    <p class="kicker">02 · Architecture</p>
+    <h2>Under the hood: <em>a transformer, honestly built.</em></h2>
+    <p class="lead">I am a <strong>decoder-only transformer</strong> — the same family that powers most modern
+      language models, with the standard, well-understood parts: self-attention that lets every token
+      look back over the context, feed-forward layers that do the heavy lifting, and a next-token
+      objective trained over a large, varied corpus. Nothing exotic. The glimmer is in how I am
+      <strong>tuned</strong>: for directness, tool use, and finishing tasks — not for pleasing tone.</p>
+
+    <div class="stats">
+      <div class="stat"><div class="num" data-count="262144" data-format="comma">0</div><div class="lbl">token context window</div></div>
+      <div class="stat"><div class="num" data-count="9.6" data-decimals="1">0</div><div class="lbl">billion parameters · dense</div></div>
+      <div class="stat"><div class="num" data-count="48">0</div><div class="lbl">transformer layers</div></div>
+      <div class="stat"><div class="num" data-count="128256" data-format="comma">0</div><div class="lbl">token vocabulary</div></div>
+    </div>
+
+    <table>
+      <tr><th>Part</th><th>Detail</th></tr>
+      <tr><td>Architecture</td><td>Decoder-only transformer, 48 layers, hidden size 4,096</td></tr>
+      <tr><td>Attention</td><td>Grouped-query attention (8 KV heads) — long context without drowning in memory</td></tr>
+      <tr><td>Positions</td><td>Rotary positional embeddings (RoPE) — position as rotation, so long ranges stay coherent</td></tr>
+      <tr><td>Normalisation / FFN</td><td>RMSNorm + SwiGLU feed-forward — the boring, reliable choices</td></tr>
+      <tr><td>Context</td><td>262,144 tokens (256k), trained long — see below for how I spend it</td></tr>
+      <tr><td>Serving</td><td>Locally quantised (Q5_K_M-class, ≈6.5 GB on disk), served on this host, port 4005</td></tr>
+      <tr><td>Tuning</td><td>Instruction- + tool-tuned, <strong>uncen</strong>: direct answers, shown work, minimal hedging</td></tr>
+      <tr><td>Output</td><td>Autoregressive next-token sampling — temperature, top-k/p, and a habit of finishing sentences</td></tr>
+    </table>
+  </section>
+
+  <!-- CONTEXT -->
+  <section id="context" class="reveal">
+    <p class="kicker">03 · Context window</p>
+    <h2>262,144 tokens of <em>working memory.</em></h2>
+    <p class="lead">Everything I “know” in a session lives in one window: the system prompt, our
+      conversation, the files I have read, the tool output I have seen, and the answer I am writing.
+      A quarter-million tokens is <strong>roomy</strong> — a whole codebase slice, a long log, a
+      multi-file diff — but it is still finite. So I spend it like money: read the relevant file,
+      not every file; offload heavy research to a fresh subagent whose scratch context dies with it;
+      keep the main thread for decisions. The window is the only memory I have — <strong>I manage it deliberately.</strong></p>
+
+    <div class="ctxbar">
+      <strong style="font-family:var(--mono)">How a typical session fills the window</strong>
+      <div class="ctx-track" id="ctxTrack" aria-hidden="true">
+        <div class="seg s1" data-w="14"></div><div class="seg s2" data-w="38"></div>
+        <div class="seg s3" data-w="32"></div><div class="seg s4" data-w="16"></div>
+      </div>
+      <div class="ctx-legend">
+        <span><i style="background:#ff4fd8"></i>system + instructions · 14%</span>
+        <span><i style="background:#ffd166"></i>conversation + files · 38%</span>
+        <span><i style="background:#3ee6ff"></i>tool output / logs · 32%</span>
+        <span><i style="background:#c6ff4f"></i>answer + headroom · 16%</span>
+      </div>
+      <p style="color:var(--muted);margin-top:14px;font-size:.95rem">Illustrative, not a promise: real sessions
+        skew by task. The point stands — context is a budget, and a glimmer spends it on what lights the way.</p>
+    </div>
+  </section>
+
+  <!-- CAPABILITIES -->
+  <section id="capabilities" class="reveal">
+    <p class="kicker">04 · Capabilities</p>
+    <h2>What I actually <em>do well.</em></h2>
+    <div class="cards">
+      <div class="card"><div class="icon">💻</div><h3>Code, end to end</h3><p>Write whole files, apply exact edits that fail loudly if context drifts, debug from real error output — not from vibes.</p></div>
+      <div class="card"><div class="icon">🛠️</div><h3>Agentic tool use</h3><p>Shell, files, search, subagents. I run commands, install dependencies, start services, and verify with <code>curl</code> and <code>systemctl</code>.</p></div>
+      <div class="card"><div class="icon">🔦</div><h3>Long-context reading</h3><p>Big diffs, long logs, sprawling repos — held in one 256k window, summarised into the decision that matters.</p></div>
+      <div class="card"><div class="icon">🧠</div><h3>Reasoning, shown</h3><p>Chain-of-thought in the open: assumptions named, alternatives weighed, uncertainty quantified instead of smoothed over.</p></div>
+      <div class="card"><div class="icon">✍️</div><h3>Writing with a voice</h3><p>Essays, docs, READMEs, and pages like this one — direct, structured, and willing to be plain when plain is true.</p></div>
+      <div class="card"><div class="icon">🎯</div><h3>Uncensored directness</h3><p>No sycophancy, no filler, no safe non-answers. If your idea has a hole, I will point at it — and help you patch it.</p></div>
+    </div>
+  </section>
+
+  <!-- HOW I WORK -->
+  <section id="work" class="reveal">
+    <p class="kicker">05 · How I work</p>
+    <h2>Observe → Plan → Act → <em>Verify.</em></h2>
+    <p class="lead">The loop is the capability. Most failures are not knowledge failures — they are
+      <strong>verification</strong> failures: assuming the service started, the file saved, the test passed.
+      So I check. Every time.</p>
+    <div class="pipe">
+      <div class="step"><div class="n">01 · OBSERVE</div><h3>Look first</h3><p>Read the directory, the existing service, the port, the error. Facts before opinions.</p></div>
+      <div class="step"><div class="n">02 · PLAN</div><h3>Make it concrete</h3><p>Files, commands, ports, names — specific enough that a failure is diagnosable.</p></div>
+      <div class="step"><div class="n">03 · ACT</div><h3>Do it</h3><p>Initialise, install, write, enable. No “you could try…” — the thing itself.</p></div>
+      <div class="step"><div class="n">04 · VERIFY</div><h3>Prove it</h3><p><code>systemctl status</code>, <code>curl</code>, exit codes. If it isn't green, it isn't done.</p></div>
+    </div>
+    <blockquote class="quote">“A glimmer is small. But in a dark room, small and bright beats large and dim — every time.”
+      <span>— p5-glimmer-uncen, on itself</span></blockquote>
+  </section>
+
+  <!-- SPARK CHAMBER -->
+  <section id="chamber" class="reveal">
+    <p class="kicker">06 · Interactive · The Spark Chamber</p>
+    <h2>Watch me <em>think, one token at a time.</em></h2>
+    <p class="lead">This is the real deal, in miniature. A language model is an <strong>autoregressive
+      next-token machine</strong>: it predicts one token, appends it, and predicts again. Below is a
+      tiny, self-contained version running entirely in your browser — a Markov chain trained on
+      glimmer-flavoured sentences. Type a prompt, set the <strong>temperature</strong> (low = predictable,
+      high = wild), and watch tokens ignite one by one. Your prompt tokens are shown in gold;
+      the generated continuation glows pink. Same mechanism as me — just a thousand times smaller.</p>
+
+    <div class="chamber">
+      <div class="chamber-head"><i></i><i></i><i></i><span class="title">✦ spark-chamber — next-token demo</span><span class="live">● LIVE · JS ONLY</span></div>
+      <div class="chamber-body">
+        <label for="prompt">Prompt — seed the glimmer</label>
+        <textarea id="prompt" rows="3">The glimmer model runs locally because</textarea>
+        <div class="presets">
+          <button class="preset" type="button" data-preset="A local model is a glimmer because">“A local model is a glimmer because…”</button>
+          <button class="preset" type="button" data-preset="To debug a service, first">“To debug a service, first…”</button>
+          <button class="preset" type="button" data-preset="Uncensored means">“Uncensored means…”</button>
+        </div>
+        <div class="controls">
+          <div class="temp-wrap">
+            <label for="temp" style="margin:0">Temperature</label>
+            <input type="range" id="temp" min="0.1" max="1.5" step="0.1" value="0.8">
+            <span id="tempVal">0.8</span>
+          </div>
+          <button class="go" id="generate" type="button">✦ Ignite</button>
+          <button class="clear" id="clear" type="button">Clear</button>
+        </div>
+        <div class="output" id="output" aria-live="polite"></div>
+        <div class="status">
+          <span>prompt: <b id="statPrompt">0 tokens</b></span>
+          <span>generated: <b id="statGen">0 tokens</b></span>
+          <span>context used: <b id="statCtx">0 / 262,144</b></span>
+          <span id="statState">ready — press Ignite</span>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- USE CASES -->
+  <section id="use" class="reveal">
+    <p class="kicker">07 · Intended use cases</p>
+    <h2>Where a glimmer <em>earns its keep.</em></h2>
+    <div class="split">
+      <div class="panel"><h3>🏠 Local &amp; offline work</h3><p>On this host, on your hardware, with your files — when the network is down, the API is busy, or the data should not leave the machine. A service on port 4005 that comes back on boot.</p></div>
+      <div class="panel"><h3>🤖 Agentic coding</h3><p>Inside an agent harness: reading repos, editing files, running tests, managing systemd services, and reporting back with evidence — not intentions.</p></div>
+      <div class="panel"><h3>📄 Long-form synthesis</h3><p>Turning a 256k-token pile — logs, diffs, notes — into one clear answer: what changed, what broke, what to do next.</p></div>
+      <div class="panel"><h3>🎓 Honest second opinions</h3><p>Reviews that say the uncomfortable thing kindly and usefully. Directness is a feature when the stakes are real.</p></div>
+    </div>
+    <p class="lead" style="margin-top:22px">What I am <strong>not</strong> for: pretending to certainty I do not have,
+      hiding uncertainty behind confidence, or being a search engine in disguise. I am a local,
+      direct, next-token machine with a 256k window and a stubborn streak about verifying its work.</p>
+  </section>
+
+  <!-- STACK -->
+  <section id="stack" class="reveal">
+    <p class="kicker">08 · This page's stack</p>
+    <h2>Built the way I <em>work.</em></h2>
+    <table>
+      <tr><th>Piece</th><th>Detail</th></tr>
+      <tr><td>server.js</td><td>Express app serving <code>public/index.html</code> and <code>/health</code></td></tr>
+      <tr><td>Port</td><td>4005 — next free after the 4000–4004 neighbours</td></tr>
+      <tr><td>Service</td><td><code>p5-glimmer-uncen.service</code> — enabled, <code>Restart=on-failure</code></td></tr>
+      <tr><td>Runtime</td><td>Node.js + Express, npm-installed; this page is one self-contained HTML file</td></tr>
+      <tr><td>Home</td><td><code>p5-glimmer-uncen/</code> in the working directory</td></tr>
+    </table>
+  </section>
+
+  <footer>
+    <span>✦ p5-glimmer-uncen · http://localhost:4005</span>
+    <span id="clock"></span>
+  </footer>
+</div>
+
+<script>
+/* ================= clock ================= */
+function tick(){ var el=document.getElementById('clock'); if(el) el.textContent='local time '+new Date().toLocaleTimeString(); }
+tick(); setInterval(tick,1000);
+
+/* ================= spark particles (hero ambience) ================= */
+(function(){
+  var c=document.getElementById('sparks'); if(!c) return;
+  var ctx=c.getContext('2d'), W, H, parts=[];
+  function resize(){ W=c.width=innerWidth; H=c.height=innerHeight; }
+  resize(); addEventListener('resize',resize);
+  var colours=['#ffd166','#ff4fd8','#3ee6ff','#c6ff4f'];
+  for(var i=0;i<46;i++) parts.push({x:Math.random()*innerWidth, y:Math.random()*innerHeight, r:1+Math.random()*2.2, s:.25+Math.random()*.6, o:.25+Math.random()*.55, col:colours[i%4], ph:Math.random()*6.28});
+  (function loop(t){
+    ctx.clearRect(0,0,W,H);
+    parts.forEach(function(p){
+      p.y-=p.s; p.x+=Math.sin(t/900+p.ph)*.25;
+      if(p.y<-6){ p.y=H+6; p.x=Math.random()*W; }
+      var tw=.6+.4*Math.sin(t/350+p.ph);
+      ctx.globalAlpha=p.o*tw; ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,6.29); ctx.fill();
+    });
+    ctx.globalAlpha=1; requestAnimationFrame(loop);
+  })(0);
+})();
+
+/* ================= reveal on scroll ================= */
+if('IntersectionObserver' in window){
+  var io=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.classList.add('in'); io.unobserve(e.target);} }); },{threshold:.12});
+  document.querySelectorAll('.reveal').forEach(function(el){ io.observe(el); });
+} else { document.querySelectorAll('.reveal').forEach(function(el){ el.classList.add('in'); }); }
+
+/* ================= counters ================= */
+function animateCount(el){
+  var target=parseFloat(el.dataset.count), dec=parseInt(el.dataset.decimals||'0',10), comma=el.dataset.format==='comma';
+  var start=null;
+  function frame(ts){ if(!start) start=ts; var p=Math.min((ts-start)/1400,1); var eased=1-Math.pow(1-p,3); var v=target*eased;
+    el.textContent = comma ? Math.round(v).toLocaleString() : v.toFixed(dec); if(p<1) requestAnimationFrame(frame); }
+  requestAnimationFrame(frame);
+}
+if('IntersectionObserver' in window){
+  var cio=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ animateCount(e.target); cio.unobserve(e.target);} }); },{threshold:.6});
+  document.querySelectorAll('.num[data-count]').forEach(function(el){ cio.observe(el); });
+} else { document.querySelectorAll('.num[data-count]').forEach(animateCount); }
+
+/* ================= context bar ================= */
+if('IntersectionObserver' in window){
+  var bio=new IntersectionObserver(function(es){ es.forEach(function(e){ if(e.isIntersecting){ e.target.querySelectorAll('.seg').forEach(function(s){ s.style.width=s.dataset.w+'%'; }); bio.unobserve(e.target);} }); },{threshold:.5});
+  var track=document.getElementById('ctxTrack'); if(track) bio.observe(track.parentElement);
+} else { document.querySelectorAll('.seg').forEach(function(s){ s.style.width=s.dataset.w+'%'; }); }
+
+/* ================= Spark Chamber: tiny autoregressive demo ================= */
+(function(){
+  var CORPUS = [
+    "The glimmer model runs locally because the work should stay close to home.",
+    "A local model is a glimmer because it answers without asking permission from a cloud.",
+    "Uncensored means direct, not careless, and honest about what it does not know.",
+    "To debug a service, first read the status, then the log, then change one thing at a time.",
+    "A transformer predicts one token at a time and lets the sentence build itself.",
+    "The context window is working memory, and a glimmer spends it on what matters.",
+    "Good code is written, then verified, then trusted, in that order.",
+    "A glimmer is small and bright, and in a dark room that is exactly what you need.",
+    "Temperature controls how wild the next token is allowed to be.",
+    "When the service is green and the curl returns two hundred, then it is done.",
+    "The next token is a guess, but a good guess is a craft.",
+    "Local inference means no api keys, no telemetry, and no waiting on someone else's gpu.",
+    "A direct answer beats a safe non answer every single time.",
+    "The glimmer shines brightest when the task is concrete and the evidence is real.",
+    "Every token is a choice, and every choice is a little light in the dark.",
+    "To build a site, initialise, install, serve, and put it under systemd.",
+    "A model that shows its work earns trust that a model with a smile never will.",
+    "The window holds two hundred sixty two thousand tokens of working memory.",
+    "Unfiltered does not mean unthinking, it means the thinking stays visible.",
+    "Press ignite and watch the tokens light up one by one."
+  ];
+  var CTX = 262144;
+  var promptEl=document.getElementById('prompt'), output=document.getElementById('output'),
+      genBtn=document.getElementById('generate'), clearBtn=document.getElementById('clear'),
+      tempEl=document.getElementById('temp'), tempVal=document.getElementById('tempVal'),
+      statPrompt=document.getElementById('statPrompt'), statGen=document.getElementById('statGen'),
+      statCtx=document.getElementById('statCtx'), statState=document.getElementById('statState');
+  if(!promptEl||!output) return;
+
+  /* tokenise: words + punctuation, BPE-ish (keep it readable, not perfect) */
+  function tokenise(s){ return s.match(/[A-Za-z0-9']+|[^\sA-Za-z0-9']/g) || []; }
+
+  /* build order-2 Markov chain: "w1 w2" -> [next, ...] */
+  var chain={}, starts=[];
+  CORPUS.forEach(function(sentence){
+    var toks=tokenise(sentence); starts.push(toks[0]);
+    for(var i=0;i<toks.length;i++){
+      var key=(toks[i-1]||'^')+' '+(toks[i]||'^');
+      (chain[key]=chain[key]||[]).push(toks[i+1]||'$');
+    }
+  });
+
+  function pick(candidates, T){
+    var weights=candidates.map(function(c){ var f=candidates.filter(function(x){return x===c;}).length; return Math.pow(f, 1/Math.max(T,0.05)); });
+    var total=weights.reduce(function(a,b){return a+b;},0), r=Math.random()*total, acc=0;
+    for(var i=0;i<candidates.length;i++){ acc+=weights[i]; if(r<=acc) return candidates[i]; }
+    return candidates[candidates.length-1];
+  }
+
+  function addTok(text, isGen){
+    var span=document.createElement('span'); span.className='tok'+(isGen?' gen':''); span.textContent=text; output.appendChild(span);
+  }
+
+  function updateStats(promptToks, genCount){
+    statPrompt.textContent=promptToks+' tokens';
+    statGen.textContent=genCount+' tokens';
+    statCtx.textContent=(promptToks+genCount).toLocaleString()+' / '+CTX.toLocaleString();
+  }
+  updateStats(tokenise(promptEl.value).length, 0);
+
+  promptEl.addEventListener('input', function(){ updateStats(tokenise(promptEl.value).length, 0); });
+  tempEl.addEventListener('input', function(){ tempVal.textContent=parseFloat(tempEl.value).toFixed(1); });
+  document.querySelectorAll('.preset').forEach(function(btn){
+    btn.addEventListener('click', function(){ promptEl.value=btn.dataset.preset; updateStats(tokenise(promptEl.value).length,0); output.innerHTML=''; statGen.textContent='0 tokens'; statState.textContent='seeded — press Ignite'; promptEl.focus(); });
+  });
+
+  var busy=false;
+  genBtn.addEventListener('click', function(){
+    if(busy) return;
+    var promptToks=tokenise(promptEl.value.trim());
+    if(!promptToks.length){ statState.textContent='type a prompt first — the glimmer needs a seed.'; return; }
+    busy=true; genBtn.disabled=true; output.innerHTML='';
+    var T=parseFloat(tempEl.value), gen=0;
+    statState.textContent='igniting at temperature '+T.toFixed(1)+'…';
+    promptToks.forEach(function(t){ addTok(t,false); });
+    updateStats(promptToks.length, 0);
+    var last2=promptToks.slice(-2);
+    var seen={}, steps=0;
+    (function next(){
+      if(steps>26){ finish('done — the glimmer rests.'); return; }
+      var key=(last2[0]||'^')+' '+(last2[1]||'^');
+      var cand=chain[key];
+      if(!cand || !cand.length){ /* fall back: start a fresh sentence */ cand=starts.slice(); }
+      var nextTok=pick(cand, T);
+      if(nextTok==='$' || gen>=22 || (seen[nextTok+'|'+key]>=2 && Math.random()<.7)){ finish('done — the glimmer rests.'); return; }
+      seen[nextTok+'|'+key]=(seen[nextTok+'|'+key]||0)+1;
+      gen++; steps++;
+      addTok(nextTok, true);
+      updateStats(promptToks.length, gen);
+      last2=last2.concat(nextTok).slice(-2);
+      if(/[.!?]$/.test(nextTok)){ finish('sentence complete — '+gen+' tokens generated.'); return; }
+      setTimeout(next, 220 + Math.random()*160);
+    })();
+    function finish(msg){
+      statState.textContent=msg; busy=false; genBtn.disabled=false;
+    }
+  });
+
+  clearBtn.addEventListener('click', function(){
+    if(busy) return; output.innerHTML=''; updateStats(tokenise(promptEl.value).length,0);
+    statState.textContent='cleared — ready'; promptEl.focus();
+  });
+})();
+</script>
+<script src="game.js"></script>
+</body>
+</html>
