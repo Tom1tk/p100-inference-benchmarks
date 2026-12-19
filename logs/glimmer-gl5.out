@@ -1,0 +1,9 @@
+0, 8847 MiB 1, 8847 MiB (after load)
+SMOKE: 391, Canberra | reasoning chars 1392 | 23.0 t/s
+96000,1,96097,270.7,21.32,,,9043,9043,69,2.0
+96000,2,1,5.9,21.39,,,9043,9043,69,2.1
+96000,3,1,5.6,21.43,,,9043,9043,70,2.1
+target  rep  prompt_n  prefill_tps  decode_tps  draft_n  draft_accepted  vram0_mib  vram1_mib  peak_c  anon_gb
+96000   1    96097     270.7        21.32                                9043       9043       69      2.0
+96000   2    1         5.9          21.39                                9043       9043       69      2.1
+96000   3    1         5.6          21.43                                9043       9043       70      2.1

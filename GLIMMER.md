@@ -7,7 +7,9 @@ inference halted the same day (`qwen4-atomic-vision` stopped by hand; nothing ch
 AtomicChat Uncensored edit.
 
 **Status:** speed runs. Meta INT4 + DFlash-2 drafter + mmproj downloaded (sha ok) to `/root/glimmer/meta-int4`.
-Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). DFlash-2 drafter parked (4.1 t/s, see GL4c). Next: 96k depth on tensor.
+Best so far GL2 `-sm tensor` (16k): **22.4 t/s decode, 346 t/s prefill** (layer: 14.0 / 301). 96k: **21.4 t/s decode, 271 t/s prefill** (GL5), 9.0 GB per card, 70 °C. DFlash-2 drafter parked (GL4c).
+For scale: Qwen4-35B-A3B (MoE, 3B active) does 55.2 / 1039 at 96k (Q19); Glimmer is dense, so ~2.6x slower decode,
+~3.8x slower prefill, for Meta's claimed AA index 34 vs 25 and ~3x fewer tokens per task.
 
 ## The model
 
@@ -118,3 +120,15 @@ Meta's sampling: temperature 1.0, top_p 0.95, top_k 64; `reasoning_effort` low/m
   **Parked (rule zero):** a smaller `--spec-draft-n-max` (≤ 7, staying on MMVQ) can't plausibly beat tensor's
   22.4 with ~21 % acceptance on layer split, and tensor + DFlash is blocked by the GL3 assert. Re-open only if
   mainline fixes DFlash under `-sm tensor`.
+- 2026-12-19 GL5 `-sm tensor` (`GGML_CUDA_ALLREDUCE=internal`), c 131072, 96k prompt (`results/gl-gl5-tensor-96k.csv`):
+  prefill 270.7 t/s cold (96097 tok, ~6 min), decode 21.32/21.39/21.43 t/s (-4.5 % vs 16k), VRAM 9.0 + 9.0 GB,
+  peak 70 °C, anon 2.1 GB. Smoke coherent. ~6.5 GB free per card: room for the mmproj and more context.
+
+Serve candidate (not installed as a service yet):
+
+```
+GGML_CUDA_ALLREDUCE=internal CUDA_DEVICE_ORDER=PCI_BUS_ID /root/glimmer-llama.cpp/build-p100/bin/llama-server \
+  -m /root/glimmer/meta-int4/Muse-Glimmer-1.5-30B-INT4-Q4_K.gguf --load-mode none --fit off -sm tensor -ngl 999 \
+  -fa on -ub 1024 -b 2048 --jinja -c 131072 -kvu --cache-ram 1024 -np 1 \
+  --temp 1.0 --top-p 0.95 --top-k 64
+```
