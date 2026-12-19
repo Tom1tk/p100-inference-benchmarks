@@ -1,0 +1,24 @@
+[Unit]
+Description=llama-server: Muse Glimmer 1.5 30B Uncensored (AtomicChat) Q4_K_M, 128k ctx, text only, both cards, -sm tensor (GLIMMER.md)
+Documentation=file:///root/p100-benchmarks/GLIMMER.md
+After=network-online.target
+Wants=network-online.target
+Conflicts=qwen4-atomic-vision.service qwen4-atomic-serve.service
+
+[Service]
+# -sm tensor: NCCL allreduce fails on this rig, internal falls back to the working butterfly (GL2b).
+Environment=GGML_CUDA_ALLREDUCE=internal CUDA_DEVICE_ORDER=PCI_BUS_ID
+ExecStart=/root/glimmer-llama.cpp/build-p100/bin/llama-server \
+  -m /root/glimmer/atomic-uncen/Muse-Glimmer-1.5-30B-Uncensored-Q4_K_M.gguf --load-mode none --fit off \
+  -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
+  -c 131072 -kvu -np 1 --cache-ram 4096 \
+  --temp 1.0 --top-p 0.95 --top-k 64 \
+  --jinja --host 0.0.0.0 --port 8080
+# Weights live in VRAM (--load-mode none); host RAM is the prompt cache + buffers (~2-6 GB). Same ceiling as the Qwen4 units.
+MemoryMax=40G
+MemorySwapMax=0
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target

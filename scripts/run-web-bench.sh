@@ -54,7 +54,8 @@ case "$ENGINE" in
     fork)   BIN=/root/llama.cpp-Pascal/build-cuda-p100/bin/llama-server ;;
     junk)   BIN=/root/junk-llama.cpp-p100/build-p100/bin/llama-server ;;   # junkgpulab P100 fork (Qwen4, QWEN4.md)
     wisp)   BIN=/root/wisp-llama.cpp-p100/build-p100/bin/llama-server ;;   # wispoffates p100-series v5.51 (Qwen4 Q17-Q19); export GGML_CUDA_P2P=1 first
-    *)      echo "ERROR: unknown engine '$ENGINE' (expected pflash|buun|ik|ik-nonccl|mainline|mainline-rebased|fork|junk|wisp)" >&2; exit 2 ;;
+    glimmer) BIN=/root/glimmer-llama.cpp/build-p100/bin/llama-server ;;   # mainline af0cdb0 + 2 sm_60 patches (GLIMMER.md); export GGML_CUDA_ALLREDUCE=internal for -sm tensor
+    *)      echo "ERROR: unknown engine '$ENGINE' (expected pflash|buun|ik|ik-nonccl|mainline|mainline-rebased|fork|junk|wisp|glimmer)" >&2; exit 2 ;;
 esac
 
 [[ -x "$BIN"   ]] || { echo "ERROR: engine binary not found: $BIN" >&2; exit 2; }
