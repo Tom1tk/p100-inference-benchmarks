@@ -5,7 +5,7 @@
 **What this is.** A model track (user call, 2026-12-18): Meta's Muse Glimmer 1.5 30B on the P100 pair. Qwen4 inference
 was halted for it and **resumed 2026-12-19** (`qwen4-atomic-vision` started by hand, config unchanged, still disabled at boot).
 
-**Status: hosted on request (2026-12-19), not adopted as the default.** Originally closed 2026-12-19; Glimmer works on the rig (Meta INT4, tensor split) at **22.4 t/s decode at
+**Status: closed 2026-12-19, not adopted.** Uncensored Q4_K_M was hosted briefly on request, then swapped back; Glimmer works on the rig (Meta INT4, tensor split) at **22.4 t/s decode at
 16k and 21.4 t/s at 96k**, but Qwen4-35B-A3B does 72.2 / 55.3. **User rule (2026-12-19): a model replaces Qwen4 only
 if it is uncensored and faster.** Meta's INT4 is neither (stock alignment, ~2.6x slower decode). The AtomicChat
 Uncensored GGUFs (not yet published) would be the same dense 30B, so the same speed class; even a Q3 can't close a
@@ -35,12 +35,13 @@ CTX=131072 ./scripts/run-web-bench.sh glimmer <gguf> tensor p5-glimmer-uncen 5 -
 
 - Meta's "~3x fewer tokens per task" did not show up on this task: Glimmer generated **24 % more** tokens than Qwen4, so
   the 2.9x decode gap passed straight through (~2x slower end to end, task time only).
-- Site quality not yet play-tested by the user.
+- User play-test: works, but **the Qwen4 site is better**, and the 2x task time is the deciding factor (user, 2026-12-19).
 
 **Service:** `glimmer-uncen-serve.service` (`scripts/glimmer/glimmer-uncen-serve.service`, installed in
-`/etc/systemd/system`) serves the uncensored Q4_K_M on 0.0.0.0:8080, `-sm tensor`, 128k, text only, Meta's sampling,
-`--cache-ram 4096`, MemoryMax 40G. `Conflicts=` both Qwen4 units. **Disabled at boot**; started by hand 2026-12-19, smoke
-test 391 at 21.7 t/s. Back to Qwen4: `systemctl start qwen4-atomic-vision` (stops Glimmer via the conflict; check `/slots` first).
+`/etc/systemd/system`) served the uncensored Q4_K_M on 0.0.0.0:8080, `-sm tensor`, 128k, text only, Meta's sampling,
+`--cache-ram 4096`, MemoryMax 40G. `Conflicts=` both Qwen4 units. **Stopped and disabled 2026-12-19** after the play-test; unit and weights kept, not deleted. It was
+started by hand earlier that day (smoke test 391 at 21.7 t/s). To host it again: check `/slots`, then
+`systemctl start glimmer-uncen-serve` (stops Qwen4 via the conflict). Back to Qwen4: `systemctl start qwen4-atomic-vision` (stops Glimmer via the conflict; check `/slots` first).
 
 Vision: not enabled. Meta's mmproj (1.7 GB, on disk) is the first thing to try; AtomicChat's F16 mmproj gives garbage
 on CUDA per their card (BF16, or F16 with `--no-mmproj-offload`). Awaiting the user's go-ahead.
@@ -215,3 +216,5 @@ GGML_CUDA_ALLREDUCE=internal CUDA_DEVICE_ORDER=PCI_BUS_ID /root/glimmer-llama.cp
 - 2026-12-19: user asked to host the AtomicChat Uncensored GGUF and web-bench it. Q4_K_M fetched; web bench
   `p5-glimmer-uncen` 1588 s, 3/3 ok (Qwen4 Q23: 799 s). `glimmer-uncen-serve` now serving on :8080 (by hand, disabled at
   boot); `qwen4-atomic-vision` stopped.
+- 2026-12-19: user play-tested :4005: works, Qwen4's site is better and the time gap decides it. Swapped back:
+  `glimmer-uncen-serve` stopped + disabled (kept), `qwen4-atomic-vision` started by hand (smoke 391, 65.4 t/s).

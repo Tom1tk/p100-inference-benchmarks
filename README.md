@@ -26,9 +26,9 @@ work and notes go there, not here.
 
 | Model | Document | Runs | State | Best result |
 |---|---|---|---|---|
-| Muse Glimmer 1.5 30B | [GLIMMER.md](GLIMMER.md) | GL1-GL5 | **Serving on request** (uncensored Q4_K_M, 2026-12-19); not the default, slower than Qwen4 | 22.4 / 21.4 t/s decode at 16k / 96k, 1588 s web bench |
+| Muse Glimmer 1.5 30B | [GLIMMER.md](GLIMMER.md) | GL1-GL5 | Closed 2026-12-19, not adopted (uncensored Q4_K_M hosted briefly; Qwen4 site better, 2x slower) | 22.4 / 21.4 t/s decode at 16k / 96k, 1588 s web bench |
 | Mistral 5 Nano (NemoChonk) | [MISTRAL5-NANO.md](MISTRAL5-NANO.md) | — | Queued (2026-12-18), link needed; must be uncensored and beat Qwen4 | — |
-| **Qwen4-35B-A3B** | [QWEN4.md](QWEN4.md) | Q1- | Default model (2026-12-04); stopped while Glimmer is hosted (2026-12-19) | 72.2 / 55.3 t/s decode at 16k / 96k, 799 s web bench |
+| **Qwen4-35B-A3B** | [QWEN4.md](QWEN4.md) | Q1- | **Serving** (2026-12-04; paused 2026-12-18/19 for Glimmer) | 72.2 / 55.3 t/s decode at 16k / 96k, 799 s web bench |
 | Gemma 4 QAT (12B, E4B) | [GEMMA4.md](GEMMA4.md) | G-series | Closed, superseded by Qwen4 | single card only; see doc |
 | Qwen3.8-27B | [RESULTS.md](RESULTS.md), [HYPOTHESES.md](HYPOTHESES.md), [QUALITY-PLAN.md](QUALITY-PLAN.md) | H1-H67 | Closed, superseded by Gemma 4 | 47.5 / 33.1 t/s decode at 16k / 100k, 2136 s web bench |
 
