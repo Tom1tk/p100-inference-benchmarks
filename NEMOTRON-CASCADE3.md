@@ -1,0 +1,49 @@
+# Nemotron-Labs Cascade-3 30B-A3B
+
+## Summary
+
+**What this is.** A new model track (user call, 2026-12-19). Preliminary research only so far: no downloads and no GPU runs.
+
+**Status: candidate. Of the models looked at so far, it is the first that could clear the replacement bar.** That still has to be measured.
+
+| | |
+|---|---|
+| Source | [nvidia/Nemotron-Labs-Cascade-3-30B-A3B](https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B), released 2026-12-18, OpenMDW 1.1 licence |
+| Lineage | Post-trained from Nemotron-3-Nano-30B-A3B-Base, the same base as Cascade-2. Agentic-coding focus, Cascade RL + MOPD |
+| Type | Hybrid Mamba-2 / MoE / attention, `NemotronHForCausalLM` (`nemotron_h`), 31.6B total, about 3B active (Qwen4: 35B / 3B) |
+| Shape (`config.json`) | 52 layers: 23 Mamba, 23 MoE, 6 attention. MoE is 128 routed experts, top-6, plus 1 shared. hidden 2688; 32 Q / 2 KV heads, head_dim 128; 1M ctx; vocab 131,072; no MTP head |
+| Uncensored | [synthetic0x Heretic](https://huggingface.co/synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic): refusals 39/40 → 1/40 (think) and 37/40 → 5/40 (no-think), KL-64 0.067, coherence 3.72 → 3.24 (1-4 scale). The author measured this on vLLM BF16; we haven't verified it |
+| Heretic GGUFs | [synthetic0x/…-Heretic-GGUF](https://huggingface.co/synthetic0x/Nemotron-Labs-Cascade-3-30B-A3B-Heretic-GGUF): Q4_0 18.1, Q4_0_L 19.0, Q4_1 19.9, Q5_0 22.0, Q5_1 23.8, Q8_0 33.6 GB (plus IQ4_NL, MXFP4_MOE, Q2_0) |
+| Stock GGUFs | Jpluethe Q4_K_M 24.5 / Q4_0-experts-Q8_0 18.9 GB; Me-Daniel IQ4_NL 18.8 GB |
+
+### Can we run it?
+
+On paper, yes, and the numbers look better than for any model we've checked so far:
+
+- **Weights fit in VRAM.** Heretic Q4_0 to Q5_1 (18-24 GB) fits on 2× 16 GB with no experts in RAM. Q8_0 (33.6 GB) does not.
+- **Context is almost free.** Only 6 attention layers × 2 KV heads × 128 dims comes to about 6 KB/token at f16. 96k is about 0.6 GB and 128k about 0.8 GB, and the Mamba state is fixed-size. Long context should cost much less than it does on Qwen4.
+- **Decode should match or beat Qwen4.** Active weights are about the same (3B). Decode on this rig is bandwidth-bound, so 16k should land in Qwen4's range (72 t/s). 96k should fall off less, because few layers read the KV cache. That is the most likely place to beat Qwen4's 55.3 t/s.
+- **Engine support.** `/root/glimmer-llama.cpp` (mainline af0cdb0 + P100 patches, GLIMMER.md) already has `nemotron_h` / `nemotron_h_moe`. The wisp forks know the arch too, but they are older (2026-12-05/08) than this checkpoint.
+
+### Risks, all unmeasured
+
+- **Mamba on sm_60.** The `ssm_scan` / `ssm_conv` CUDA kernels have never run on this rig. They might be slow on Pascal, or hit launch limits like the rms_norm one Glimmer needed.
+- **`-sm tensor` on SSM layers** probably doesn't work. Plan for layer split.
+- **Quality cost of abliteration.** Coherence drops 3.72 → 3.24, and 10/80 replies had pre-defects. The web bench is the real judge.
+- **Quant.** No unsloth or bartowski quants yet. The Heretic plain Q4_0/Q5_0 quants are a reasonable first pick. Prefill on P100 goes through cuBLAS dequant (no dp4a), whichever quant we use.
+- **No MTP head**, so the MTP gain Qwen4 gets is not available here.
+
+### Proposed first step (needs a go-ahead)
+
+1. Download the Heretic Q5_0 (22.0 GB, single stream at 10 MB/s, about 37 min) to `/root/nemotron/heretic`, and check its sha.
+2. Run CN1: one llama-bench, glimmer build, layer split, `--load-mode none`, decode at 16k and 96k, 3 reps, abort at 80 °C. That is a few minutes of GPU time.
+3. Stop if 96k decode is ≤ 55.3 t/s **and** 16k is ≤ 72.2 t/s. That fails the bar, so close the track.
+4. Only if it passes: KLD vs stock, then the web bench against Q20/Q23.
+
+**Bar to clear (user, 2026-12-19):** replaces Qwen4 only if it is **uncensored** and **faster** than Qwen4-35B-A3B
+(72.2 / 55.3 t/s decode at 16k / 96k).
+
+## Log
+
+- 2026-12-19: track opened (user, "nemotron cascade 3, new doc, prelim research, can we run it?"). Model, config and GGUFs
+  researched. Heretic Q5_0 proposed for CN1; waiting on the go-ahead.
