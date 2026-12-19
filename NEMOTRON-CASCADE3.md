@@ -33,7 +33,23 @@ On paper, yes, and the numbers look better than for any model we've checked so f
 - **Quant.** No unsloth or bartowski quants yet. The Heretic plain Q4_0/Q5_0 quants are a reasonable first pick. Prefill on P100 goes through cuBLAS dequant (no dp4a), whichever quant we use.
 - **No MTP head**, so the MTP gain Qwen4 gets is not available here.
 
-### Proposed first step (needs a go-ahead)
+### Quality vs Qwen4 (NVIDIA's own model card)
+
+Qwen4 appears in only five rows of the card. Cascade-3 vs Qwen4:
+
+| Benchmark | Qwen4 35B-A3B | Cascade-3 |
+|---|---:|---:|
+| DeepSWE v1.1 | **61.8** | 55.4 |
+| Terminal Bench 2.1 | **85.7** | 85.3 |
+| Terminal Bench 4.0 | **19.9** | 19.1 |
+| Terminal Bench 4.1 | **21.2** | 18.5 |
+| NL2Repo | 51.7 | **55.6** |
+
+On NVIDIA's own numbers, Cascade-3 is level with or slightly behind Qwen4 (behind in 4 of the 5 rows). HLE (no tool) is
+15.4, the lowest in the table. Speed, mainly at long context, is the only way it could win. The user decided to test the
+stock build first, because the Heretic build is too new (2026-12-19).
+
+### Proposed first step (superseded: stock build first, see Log)
 
 1. Download the Heretic Q5_0 (22.0 GB, single stream at 10 MB/s, about 37 min) to `/root/nemotron/heretic`, and check its sha.
 2. Run CN1: one llama-bench, glimmer build, layer split, `--load-mode none`, decode at 16k and 96k, 3 reps, abort at 80 °C. That is a few minutes of GPU time.
@@ -47,3 +63,6 @@ On paper, yes, and the numbers look better than for any model we've checked so f
 
 - 2026-12-19: track opened (user, "nemotron cascade 3, new doc, prelim research, can we run it?"). Model, config and GGUFs
   researched. Heretic Q5_0 proposed for CN1; waiting on the go-ahead.
+- 2026-12-19: user: test the regular (stock) version first; Heretic is too new. Model-card benchmarks added (level with or
+  behind Qwen4). Fetching Jpluethe stock Q4_K_M (24.5 GB, sha-checked, `scripts/nemotron/fetch-stock.sh`) to
+  `/root/nemotron/stock`. CN1 will be a decode speed run at 16k / 96k vs Qwen4 72.2 / 55.3.
