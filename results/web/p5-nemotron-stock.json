@@ -1,0 +1,90 @@
+{
+  "label": "p5-nemotron-stock",
+  "engine": "glimmer",
+  "model": "/root/nemotron/stock/cascade-3-Q4_K_M.gguf",
+  "site_port": 4006,
+  "total_task_seconds": 1347.0,
+  "stage_seconds": {
+    "3": 637,
+    "2": 577,
+    "1": 119
+  },
+  "overall": {
+    "requests": 76,
+    "prompt_tokens": 47041,
+    "generated_tokens": 77821,
+    "cached_tokens": 3721000,
+    "cache_hit_rate": 0.9875,
+    "prefill_tps": {
+      "avg": 199.59,
+      "min": 58.29,
+      "max": 955.64,
+      "n": 76
+    },
+    "decode_tps": {
+      "avg": 64.19,
+      "min": 58.87,
+      "max": 70.35,
+      "n": 76
+    }
+  },
+  "stages": {
+    "1": {
+      "requests": 24,
+      "prompt_tokens": 12259,
+      "generated_tokens": 5743,
+      "cached_tokens": 268108,
+      "cache_hit_rate": 0.9563,
+      "prefill_tps": {
+        "avg": 282.81,
+        "min": 58.29,
+        "max": 955.64,
+        "n": 24
+      },
+      "decode_tps": {
+        "avg": 68.36,
+        "min": 64.4,
+        "max": 70.35,
+        "n": 24
+      }
+    },
+    "2": {
+      "requests": 26,
+      "prompt_tokens": 28630,
+      "generated_tokens": 34669,
+      "cached_tokens": 1196339,
+      "cache_hit_rate": 0.9766,
+      "prefill_tps": {
+        "avg": 170.88,
+        "min": 85.53,
+        "max": 845.71,
+        "n": 26
+      },
+      "decode_tps": {
+        "avg": 64.27,
+        "min": 62.76,
+        "max": 66.58,
+        "n": 26
+      }
+    },
+    "3": {
+      "requests": 26,
+      "prompt_tokens": 6152,
+      "generated_tokens": 37409,
+      "cached_tokens": 2256553,
+      "cache_hit_rate": 0.9973,
+      "prefill_tps": {
+        "avg": 151.49,
+        "min": 78.13,
+        "max": 321.65,
+        "n": 26
+      },
+      "decode_tps": {
+        "avg": 60.26,
+        "min": 58.87,
+        "max": 62.87,
+        "n": 26
+      }
+    }
+  }
+}

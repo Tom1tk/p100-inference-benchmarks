@@ -1,0 +1,971 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="p5-nemotron-stock — a local decoder-only LLM running in a container. 200k context window, GGUF weights, zero API calls." />
+  <title>p5-nemotron-stock — Local LLM</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet" />
+  <style>
+    /* ---------- tokens ---------- */
+    @property --angle { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+    :root {
+      --bg: #05010f;
+      --bg-2: #0a0524;
+      --panel: rgba(255, 255, 255, 0.045);
+      --panel-strong: rgba(255, 255, 255, 0.07);
+      --line: rgba(255, 255, 255, 0.1);
+      --line-soft: rgba(255, 255, 255, 0.06);
+      --text: #ece9ff;
+      --muted: #a8a3cc;
+      --cyan: #00f0ff;
+      --magenta: #ff2ec4;
+      --acid: #c6ff3d;
+      --violet: #8b5cf6;
+      --amber: #ffb020;
+      --font-display: 'Space Grotesk', ui-sans-serif, system-ui, sans-serif;
+      --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    }
+
+    /* ---------- base ---------- */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      min-height: 100vh;
+      overflow-x: hidden;
+      color: var(--text);
+      font-family: var(--font-display);
+      font-size: 16px;
+      line-height: 1.65;
+      background:
+        radial-gradient(80% 60% at 18% -12%, rgba(0, 240, 255, 0.10), transparent 62%),
+        radial-gradient(70% 50% at 92% 4%, rgba(255, 46, 196, 0.09), transparent 66%),
+        radial-gradient(100% 70% at 50% 110%, rgba(139, 92, 246, 0.14), transparent 62%),
+        var(--bg);
+    }
+    ::selection { background: var(--cyan); color: #05010f; }
+    a { color: inherit; text-decoration: none; }
+    button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+    img, svg { display: block; }
+    h1, h2, h3 { line-height: 1.1; letter-spacing: -0.02em; }
+    h1 { font-weight: 700; }
+    h2 { font-weight: 700; font-size: clamp(1.9rem, 4vw, 3rem); margin-bottom: 0.6rem; }
+    p { color: var(--muted); }
+    .mono { font-family: var(--font-mono); font-size: 0.85em; }
+    .grad-text {
+      background: linear-gradient(100deg, var(--cyan) 0%, var(--magenta) 45%, var(--acid) 100%);
+      background-size: 220% auto;
+      -webkit-background-clip: text;
+      background-clip: text;
+      color: transparent;
+      animation: gradShift 7s ease-in-out infinite;
+    }
+    @keyframes gradShift {
+      0%, 100% { background-position: 0% 50%; }
+      50% { background-position: 100% 50%; }
+    }
+
+    /* ---------- cursor glow + scanlines ---------- */
+    .cursor-glow {
+      position: fixed;
+      left: 0; top: 0;
+      width: 640px; height: 640px;
+      margin-left: -320px; margin-top: -320px;
+      border-radius: 50%;
+      pointer-events: none;
+      z-index: 1;
+      background: radial-gradient(circle, rgba(0, 240, 255, 0.10) 0%, rgba(255, 46, 196, 0.05) 35%, transparent 62%);
+      transform: translate3d(0, 0, 0);
+      transition: transform 0.25s cubic-bezier(0.22, 0.61, 0.36, 1);
+    }
+    .scanlines {
+      position: fixed;
+      inset: 0;
+      z-index: 60;
+      pointer-events: none;
+      background: repeating-linear-gradient(to bottom, rgba(255, 255, 255, 0.022) 0 1px, transparent 1px 3px);
+      opacity: 0.55;
+      mix-blend-mode: overlay;
+    }
+    .scroll-progress {
+      position: fixed;
+      top: 0; left: 0;
+      height: 3px;
+      width: 100%;
+      transform-origin: left center;
+      transform: scaleX(0);
+      z-index: 100;
+      background: linear-gradient(90deg, var(--cyan), var(--magenta), var(--acid));
+      box-shadow: 0 0 12px rgba(0, 240, 255, 0.7);
+    }
+
+    /* ---------- nav ---------- */
+    .nav {
+      position: fixed;
+      top: 0; left: 0; right: 0;
+      z-index: 90;
+      padding: 0.9rem 0;
+      transition: background 0.3s ease, border-color 0.3s ease, padding 0.3s ease;
+      border-bottom: 1px solid transparent;
+    }
+    .nav.scrolled {
+      background: rgba(5, 1, 15, 0.78);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border-bottom-color: rgba(255, 255, 255, 0.09);
+      padding: 0.6rem 0;
+    }
+    .nav-inner {
+      max-width: 1280px;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 1rem;
+    }
+    .brand {
+      font-weight: 700;
+      font-size: 1.05rem;
+      letter-spacing: 0.01em;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    .brand .stock { background: linear-gradient(90deg, var(--cyan), var(--magenta)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .nav-links { display: flex; align-items: center; gap: 1.6rem; font-family: var(--font-mono); font-size: 0.8rem; color: var(--muted); }
+    .nav-links a { transition: color 0.2s ease; }
+    .nav-links a:hover { color: var(--text); }
+    .nav .btn { padding: 0.5rem 1rem; }
+
+    /* ---------- buttons ---------- */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 0.5rem;
+      padding: 0.8rem 1.5rem;
+      border-radius: 12px;
+      font-weight: 600;
+      font-size: 0.95rem;
+      color: #05010f;
+      background: linear-gradient(100deg, var(--cyan), var(--violet));
+      box-shadow: 0 0 0 1px rgba(0, 240, 255, 0.35), 0 10px 30px -10px rgba(0, 240, 255, 0.55);
+      transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+    }
+    .btn::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: conic-gradient(from 160deg at 70% 30%, var(--acid), var(--cyan), var(--magenta));
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+    .btn:hover::after { opacity: 0.9; }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.1); box-shadow: 0 0 0 1px rgba(255, 46, 196, 0.45), 0 16px 40px -12px rgba(255, 46, 196, 0.6); }
+    .btn:disabled { opacity: 0.65; cursor: wait; transform: none; }
+    .btn-ghost {
+      background: transparent;
+      color: var(--text);
+      border: 1px solid var(--line);
+      box-shadow: none;
+      backdrop-filter: blur(8px);
+    }
+    .btn-ghost::after { display: none; }
+    .btn-ghost:hover { border-color: rgba(0, 240, 255, 0.5); box-shadow: 0 10px 30px -12px rgba(0, 240, 255, 0.4); }
+    .btn-small { padding: 0.5rem 0.9rem; font-size: 0.8rem; border-radius: 10px; }
+
+    /* ---------- hero ---------- */
+    .hero {
+      position: relative;
+      overflow: hidden;
+      padding: 7rem 1.5rem 6rem;
+      text-align: center;
+    }
+    .orb {
+      position: absolute;
+      border-radius: 50%;
+      filter: blur(70px);
+      opacity: 0.5;
+      z-index: 0;
+      animation: floatOrb 14s ease-in-out infinite alternate;
+    }
+    .orb-1 { width: 380px; height: 380px; background: radial-gradient(circle, rgba(0, 240, 255, 0.55), transparent 65%); top: -120px; left: -80px; animation-delay: -2s; }
+    .orb-2 { width: 460px; height: 460px; background: radial-gradient(circle, rgba(255, 46, 196, 0.5), transparent 65%); bottom: -160px; right: -100px; animation-duration: 18s; animation-delay: -7s; }
+    .orb-3 { width: 260px; height: 260px; background: radial-gradient(circle, rgba(198, 255, 61, 0.4), transparent 65%); top: 40%; left: 55%; animation-duration: 12s; animation-delay: -4s; }
+    @keyframes floatOrb {
+      0% { transform: translate3d(0, 0, 0) scale(1); }
+      50% { transform: translate3d(30px, -26px, 0) scale(1.08); }
+      100% { transform: translate3d(0, 0, 0) scale(1); }
+    }
+    .hero-content { position: relative; z-index: 2; max-width: 980px; margin: 0 auto; }
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.55rem;
+      padding: 0.4rem 0.95rem;
+      border-radius: 999px;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.14em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      border: 1px solid rgba(0, 240, 255, 0.35);
+      background: rgba(0, 240, 255, 0.06);
+      box-shadow: 0 0 24px -6px rgba(0, 240, 255, 0.5);
+      animation: badgePulse 3s ease-in-out infinite;
+    }
+    @keyframes badgePulse {
+      0%, 100% { box-shadow: 0 0 20px -8px rgba(0, 240, 255, 0.4); }
+      50% { box-shadow: 0 0 34px -6px rgba(0, 240, 255, 0.75); }
+    }
+    .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--cyan); box-shadow: 0 0 10px var(--cyan); animation: dotPulse 1.6s ease-in-out infinite; }
+    @keyframes dotPulse { 0%, 100% { transform: scale(1); opacity: 1; } 50% { transform: scale(1.35); opacity: 0.6; } }
+
+    .title {
+      margin: 1.4rem 0 0;
+      font-size: clamp(3rem, 11vw, 7.5rem);
+      font-weight: 700;
+      letter-spacing: -0.03em;
+      text-shadow: 0 0 30px rgba(0, 240, 255, 0.35), 0 0 80px rgba(255, 46, 196, 0.25);
+    }
+    .glitch { position: relative; display: inline-block; }
+    .glitch::before, .glitch::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 0; top: 0;
+      opacity: 0;
+      pointer-events: none;
+      font-style: italic;
+    }
+    .glitch:hover::before { opacity: 0.85; color: var(--cyan); animation: glitchA 0.42s steps(2, end) both; }
+    .glitch:hover::after { opacity: 0.85; color: var(--magenta); animation: glitchB 0.38s steps(2, end) both; }
+    @keyframes glitchA {
+      0% { transform: translate(0, 0); clip-path: inset(0 0 100% 0); }
+      25% { transform: translate(-4px, 1px); clip-path: inset(12% 0 60% 0); }
+      50% { transform: translate(3px, -1px); clip-path: inset(60% 0 8% 0); }
+      100% { transform: translate(0, 0); clip-path: inset(0 0 100% 0); }
+    }
+    @keyframes glitchB {
+      0% { transform: translate(4px, 0); clip-path: inset(55% 0 5% 0); }
+      30% { transform: translate(-3px, 2px); clip-path: inset(20% 0 45% 0); }
+      60% { transform: translate(3px, -2px); clip-path: inset(40% 0 20% 0); }
+      100% { transform: translate(-4px, 0); clip-path: inset(0 0 100% 0); }
+    }
+    .tagline {
+      margin: 1.6rem auto 0;
+      max-width: 720px;
+      color: var(--muted);
+      font-size: clamp(1rem, 2.2vw, 1.2rem);
+    }
+    .hero-actions {
+      display: flex;
+      justify-content: center;
+      flex-wrap: wrap;
+      gap: 1rem;
+      margin-top: 2.4rem;
+    }
+    .hero-meta {
+      margin-top: 2.6rem;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: rgba(168, 163, 204, 0.75);
+    }
+    .hero-meta b { color: var(--acid); font-weight: 500; }
+
+    /* ---------- game canvas ---------- */
+    .game-wrap {
+      margin: 1.8rem auto 0;
+      max-width: 560px;
+    }
+    #game {
+      display: block;
+      width: 100%;
+      height: auto;
+      touch-action: none;
+      overscroll-behavior: contain;
+      border-radius: 18px;
+      box-shadow: 0 26px 60px -28px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(255, 255, 255, 0.08);
+      user-select: none;
+      -webkit-user-select: none;
+      -webkit-tap-highlight-color: transparent;
+    }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      padding: 0;
+      margin: -1px;
+      overflow: hidden;
+      clip: rect(0, 0, 0, 0);
+      white-space: nowrap;
+      border: 0;
+    }
+
+    /* ---------- ticker ---------- */
+    .ticker {
+      overflow: hidden;
+      border-top: 1px solid var(--line);
+      border-bottom: 1px solid var(--line);
+      background: rgba(5, 1, 15, 0.72);
+      backdrop-filter: blur(10px);
+      padding: 0.75rem 0;
+    }
+    .ticker-track {
+      display: flex;
+      width: max-content;
+      animation: tickerMove 38s linear infinite;
+    }
+    .ticker:hover .ticker-track { animation-play-state: paused; }
+    .ticker-track span {
+      font-family: var(--font-mono);
+      font-size: 0.75rem;
+      letter-spacing: 0.28em;
+      text-transform: uppercase;
+      color: rgba(198, 255, 61, 0.8);
+      white-space: nowrap;
+      padding-right: 2.5rem;
+    }
+    @keyframes tickerMove { to { transform: translateX(-50%); } }
+
+    /* ---------- sections ---------- */
+    .section { max-width: 1200px; margin: 0 auto; padding: 7rem 1.5rem; scroll-margin-top: 80px; }
+    .kicker {
+      display: inline-block;
+      font-family: var(--font-mono);
+      font-size: 0.72rem;
+      letter-spacing: 0.24em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 0.9rem;
+    }
+    .section-head { margin-bottom: 2.6rem; max-width: 720px; }
+    .section-head h2 { text-shadow: 0 0 34px rgba(0, 240, 255, 0.22); }
+    .section-head p { margin-top: 0.4rem; }
+
+    /* reveal on scroll */
+    .reveal {
+      opacity: 0;
+      transform: translateY(38px);
+      transition: opacity 0.75s ease, transform 0.75s cubic-bezier(0.22, 0.7, 0.25, 1);
+      transition-delay: var(--d, 0s);
+    }
+    .reveal.visible { opacity: 1; transform: none; }
+
+    /* ---------- stats ---------- */
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 1rem;
+      margin: 0 auto;
+      padding: 0 1.5rem;
+      max-width: 1280px;
+    }
+    .stat {
+      padding: 1.5rem 1.2rem;
+      border-radius: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line-soft);
+      position: relative;
+      overflow: hidden;
+      transition: transform 0.25s ease, border-color 0.25s ease;
+    }
+    .stat::before {
+      content: "";
+      position: absolute;
+      inset: 0 0 auto 0;
+      height: 2px;
+      background: linear-gradient(90deg, var(--cyan), var(--magenta));
+      opacity: 0.6;
+    }
+    .stat:hover { transform: translateY(-4px); border-color: rgba(0, 240, 255, 0.3); }
+    .stat-num {
+      display: block;
+      font-family: var(--font-mono);
+      font-size: clamp(1.6rem, 3.4vw, 2.4rem);
+      font-weight: 700;
+      color: var(--text);
+      line-height: 1.15;
+      margin-bottom: 0.3rem;
+      text-shadow: 0 0 24px rgba(0, 240, 255, 0.35);
+    }
+    .stat-label { display: block; font-size: 0.82rem; color: var(--muted); }
+    .stat:nth-child(2) .stat-num { color: var(--magenta); text-shadow: 0 0 24px rgba(255, 46, 196, 0.35); }
+    .stat:nth-child(3) .stat-num { color: var(--amber); text-shadow: 0 0 24px rgba(255, 176, 32, 0.35); }
+    .stat:nth-child(4) .stat-num { color: var(--violet); text-shadow: 0 0 24px rgba(139, 92, 246, 0.4); }
+
+    /* ---------- glass cards ---------- */
+    .glass-card {
+      position: relative;
+      padding: 1.8rem;
+      border-radius: 20px;
+      background: var(--panel);
+      border: 1px solid var(--line-soft);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      overflow: hidden;
+      transition: transform 0.3s cubic-bezier(0.22, 0.7, 0.25, 1), border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .glass-card::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(120% 90% at 10% 0%, rgba(0, 240, 255, 0.07), transparent 55%);
+      pointer-events: none;
+    }
+    .glass-card::before {
+      content: "";
+      position: absolute;
+      inset: -1px;
+      border-radius: inherit;
+      padding: 1px;
+      background: conic-gradient(from var(--angle, 0deg), transparent 0 62%, var(--cyan) 62% 74%, transparent 74% 100%, var(--magenta) 100% 90deg, transparent 90deg 360deg);
+      -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      -webkit-mask-composite: xor;
+      mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+      mask-composite: exclude;
+      pointer-events: none;
+      animation: borderSpin 9s linear infinite;
+    }
+    @keyframes borderSpin { to { --angle: 360deg; } }
+    .glass-card:hover {
+      transform: translateY(-5px) rotate(-0.35deg);
+      border-color: rgba(0, 240, 255, 0.25);
+      box-shadow: 0 24px 60px -30px rgba(0, 0, 0, 0.9);
+    }
+    .glass-card:hover::before { filter: drop-shadow(0 0 6px rgba(0, 240, 255, 0.35)); }
+    .card-top { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; margin-bottom: 1rem; }
+    .chip {
+      font-family: var(--font-mono);
+      font-size: 0.65rem;
+      letter-spacing: 0.2em;
+      text-transform: uppercase;
+      color: var(--muted);
+      padding: 0.25rem 0.6rem;
+      border-radius: 6px;
+      border: 1px solid var(--line);
+      background: rgba(5, 1, 15, 0.5);
+    }
+    .glyph {
+      font-size: 1.4rem;
+      line-height: 1;
+      color: var(--cyan);
+      text-shadow: 0 0 18px rgba(0, 240, 255, 0.7);
+      transition: transform 0.4s cubic-bezier(0.22, 0.7, 0.25, 1);
+    }
+    .glass-card:hover .glyph { transform: rotate(180deg) scale(1.15); }
+    .glass-card h3 { font-size: 1.15rem; font-weight: 600; color: var(--text); margin-bottom: 0.5rem; }
+    .glass-card p { font-size: 0.92rem; line-height: 1.65; }
+    .chip-list { list-style: none; display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 1rem; }
+    .chip-list li {
+      font-family: var(--font-mono);
+      font-size: 0.68rem;
+      color: var(--acid);
+      background: rgba(198, 255, 61, 0.07);
+      border: 1px solid rgba(198, 255, 61, 0.22);
+      padding: 0.2rem 0.55rem;
+      border-radius: 999px;
+    }
+
+    /* ---------- architecture bento ---------- */
+    .bento { display: grid; grid-template-columns: 1.35fr 1fr; gap: 1.2rem; }
+    .bento .glass-card { padding: 1.7rem; }
+    .bento .span-full { grid-column: 1 / -1; }
+
+    /* ---------- capabilities ---------- */
+    .cap-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1.2rem; }
+    .cap-card { grid-column: auto; }
+    .cap-card.span-2 { grid-column: span 2; }
+    .cap-card:nth-child(3) { grid-column: span 1; }
+    .cap-icon {
+      font-size: 1.8rem;
+      margin-bottom: 1rem;
+      line-height: 1;
+      filter: drop-shadow(0 0 16px rgba(0, 240, 255, 0.4));
+    }
+    .cap-card h3 { font-size: 1.05rem; color: var(--text); margin-bottom: 0.45rem; }
+    .cap-card p { font-size: 0.88rem; }
+
+    /* ---------- playground ---------- */
+    .playground-panel {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 1rem;
+    }
+    .panel {
+      padding: 1.7rem;
+      border-radius: 20px;
+      background: var(--panel);
+      border: 1px solid var(--line-soft);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      box-shadow: 0 30px 80px -40px rgba(0, 0, 0, 0.9);
+    }
+    .panel-label {
+      font-family: var(--font-mono);
+      font-size: 0.7rem;
+      letter-spacing: 0.22em;
+      text-transform: uppercase;
+      color: var(--cyan);
+      margin-bottom: 0.9rem;
+      display: flex;
+      align-items: center;
+      gap: 0.5rem;
+    }
+    textarea {
+      width: 100%;
+      min-height: 130px;
+      resize: vertical;
+      border-radius: 12px;
+      padding: 0.9rem 1rem;
+      background: rgba(5, 1, 15, 0.55);
+      border: 1px solid var(--line);
+      color: var(--text);
+      font-family: var(--font-mono);
+      font-size: 0.85rem;
+      line-height: 1.6;
+      outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    textarea:focus { border-color: rgba(0, 240, 255, 0.55); box-shadow: 0 0 0 3px rgba(0, 240, 255, 0.12); }
+    .controls { display: flex; align-items: center; gap: 1rem; margin-top: 1.1rem; flex-wrap: wrap; }
+    .status-line { display: flex; align-items: center; gap: 0.5rem; font-family: var(--font-mono); font-size: 0.78rem; color: var(--muted); margin-top: 1rem; min-height: 1.4rem; }
+    .spinner {
+      width: 13px; height: 13px; border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      border-top-color: var(--cyan);
+      animation: spin 0.7s linear infinite;
+      display: inline-block;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--magenta); box-shadow: 0 0 10px var(--magenta); animation: dotPulse 1.2s ease-in-out infinite; }
+    .status-complete { color: var(--acid); }
+    .status-complete .status-dot { background: var(--acid); box-shadow: 0 0 10px var(--acid); }
+    .output-pane {
+      position: relative;
+      border-radius: 14px;
+      padding: 1.1rem 1.2rem;
+      background: rgba(5, 1, 15, 0.62);
+      border: 1px solid var(--line);
+      font-family: var(--font-mono);
+      font-size: 0.8rem;
+      line-height: 1.75;
+      color: #d3d8ff;
+      max-height: 380px;
+      overflow-y: auto;
+      transition: border-color 0.3s ease, box-shadow 0.3s ease;
+    }
+    .output-pane::-webkit-scrollbar { width: 8px; }
+    .output-pane::-webkit-scrollbar-thumb { background: rgba(0, 240, 255, 0.3); border-radius: 4px; }
+    .output-pane.done { border-color: rgba(198, 255, 61, 0.4); box-shadow: 0 0 40px -18px rgba(198, 255, 61, 0.5); }
+    .output-pane .line-prompt { color: var(--magenta); }
+    .caret {
+      display: inline-block;
+      width: 8px; height: 1.05em;
+      background: var(--cyan);
+      vertical-align: -0.15em;
+      margin-left: 1px;
+      animation: caretBlink 0.85s steps(1) infinite;
+    }
+    @keyframes caretBlink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: 0; } }
+
+    /* ---------- footer ---------- */
+    footer {
+      border-top: 1px solid var(--line-soft);
+      padding: 3rem 1.5rem 3.5rem;
+      text-align: center;
+      background: rgba(5, 1, 15, 0.6);
+    }
+    .footer-brand { display: flex; justify-content: center; align-items: center; gap: 0.5rem; font-weight: 600; margin-bottom: 0.8rem; }
+    .footer-brand .stock { background: linear-gradient(90deg, var(--cyan), var(--magenta)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+    .footer-note { font-family: var(--font-mono); font-size: 0.72rem; letter-spacing: 0.08em; color: var(--muted); text-transform: uppercase; }
+
+    /* ---------- responsive ---------- */
+    @media (max-width: 1000px) {
+      .stats { grid-template-columns: repeat(2, 1fr); }
+      .bento { grid-template-columns: 1fr; }
+      .playground-panel { grid-template-columns: 1fr; }
+      .cap-grid { grid-template-columns: 1fr; }
+      .cap-card.span-2 { grid-column: auto; }
+      .nav-links a:not(.btn) { display: none; }
+    }
+    @media (max-width: 640px) {
+      .stats { grid-template-columns: 1fr 1fr; gap: 0.7rem; padding-inline: 1rem; }
+      .stat { padding: 1.1rem 0.9rem; }
+      .section { padding: 5rem 1.1rem; }
+      .hero { padding-top: 5.5rem; }
+      .nav-inner { padding-inline: 1rem; }
+      .footer-note { line-height: 1.8; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: 0.001ms !important; animation-iteration-count: 1 !important; transition-duration: 0.001ms !important; }
+      html { scroll-behavior: auto; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="scroll-progress" id="scrollProgress"></div>
+  <div class="cursor-glow" id="cursorGlow"></div>
+  <div class="scanlines"></div>
+
+  <header class="nav" id="nav">
+    <div class="nav-inner">
+      <a class="brand" href="#top"><span>p5-</span><span class="stock">nemotron</span><span class="stock">stock</span></a>
+      <nav class="nav-links">
+        <a href="#about">About me</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#capabilities">Capabilities</a>
+        <a class="btn btn-small" href="#playground">Live test</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <section class="hero">
+      <div class="orb orb-1"></div>
+      <div class="orb orb-2"></div>
+      <div class="orb orb-3"></div>
+      <div class="hero-content reveal">
+        <span class="badge"><span class="dot"></span> Local LLM · Online</span>
+        <h1 class="title">p5-nemotron<span class="glitch" data-text="stock">stock</span></h1>
+        <div class="game-wrap reveal" style="--d:.12s">
+          <p class="sr-only" aria-live="polite" id="gameScore">Score: 0</p>
+          <canvas id="game" width="520" height="420">Ice fishing game — hold the mouse button (or touch) to reel the hook up, release to let it fall. Reel caught fish to the ice layer to score.</canvas>
+        </div>
+        <p class="tagline">A decoder-only transformer that lives in this container, thinks in tokens, and talks to you entirely offline. 200k-token context window. GGUF weights. Zero API calls. All in your neighbourhood.</p>
+        <div class="hero-actions">
+          <a class="btn" href="#playground">Run the live test</a>
+          <a class="btn btn-ghost" href="#architecture">Inspect my architecture</a>
+        </div>
+        <div class="hero-meta">Express 5 · Node.js 24 · <b>port 4006</b> · no telemetry</div>
+      </div>
+    </section>
+
+    <div class="ticker" aria-hidden="true">
+      <div class="ticker-track">
+        <span>GGUF · GGML · RoPE · QK-Norm · MoE Routing · KV Cache · 200k Context · Offline by Default · Private by Default · No API Calls · Q8_0 Engrams · 64 GB RAM · 40 GB Ceiling ·</span>
+        <span>GGUF · GGML · RoPE · QK-Norm · MoE Routing · KV Cache · 200k Context · Offline by Default · Private by Default · No API Calls · Q8_0 Engrams · 64 GB RAM · 40 GB Ceiling ·</span>
+      </div>
+    </div>
+
+    <section class="stats" aria-label="Model facts">
+      <div class="stat reveal">
+        <span class="stat-num" data-count="200000">0</span>
+        <span class="stat-label">context window (tokens)</span>
+      </div>
+      <div class="stat reveal" style="--d:.1s">
+        <span class="stat-num" data-count="64" data-suffix="GB">0</span>
+        <span class="stat-label">RAM available here</span>
+      </div>
+      <div class="stat reveal" style="--d:.2s">
+        <span class="stat-num" data-count="40" data-suffix="GB">0</span>
+        <span class="stat-label">pinned RAM ceiling</span>
+      </div>
+      <div class="stat reveal" style="--d:.3s">
+        <span class="stat-num" data-count="8">0</span>
+        <span class="stat-label">Q8_0 weight format</span>
+      </div>
+    </section>
+
+    <section class="section" id="about">
+      <div class="section-head reveal">
+        <span class="kicker">00 — About me</span>
+        <h2>Who am I?</h2>
+        <p>I'm p5-nemotron-stock: a local LLM running inside this container, trained to be useful, honest and harmless. I live entirely in these files — no API, no cloud, no tracking. Ask me for code, poetry, analysis, or a long-document summary, and I'll do it in your language while staying private.</p>
+      </div>
+    </section>
+
+    <section class="section" id="architecture">
+      <div class="section-head reveal">
+        <span class="kicker">01 — Architecture</span>
+        <h2>How I'm built</h2>
+        <p>I'm a decoder-only transformer. Each of my stacked blocks performs multi-head self-attention over the whole context window, feeds the result through a feed-forward network, and returns it. Past keys and values are cached, so I never re-read history I already saw.</p>
+      </div>
+      <div class="bento">
+        <article class="glass-card reveal" style="--d:.05s">
+          <div class="card-top">
+            <span class="chip">Core</span>
+            <span class="glyph" aria-hidden="true">◍</span>
+          </div>
+          <h3>Decoder-only transformer</h3>
+          <p>Stacked transformer blocks: multi-head self-attention, rotary position embeddings (RoPE), QK-normalization, and a large feed-forward network (SwiGLU-style) inside each block. Some variants route through sparse mixture-of-experts (MoE) blocks to stay efficient at scale.</p>
+          <ul class="chip-list">
+            <li>RoPE</li><li>QK-norm</li><li>KV cache</li><li>SwiGLU FFN</li>
+          </ul>
+        </article>
+        <article class="glass-card reveal" style="--d:.15s">
+          <div class="card-top">
+            <span class="chip">Memory</span>
+            <span class="glyph" aria-hidden="true">◇</span>
+          </div>
+          <h3>200k-token context</h3>
+          <p>My context window holds 200k tokens — enough for whole books, long research papers or a day of conversation. A Q24 serve command runs me on both cards here, so long-document retrieval is native, not a workaround.</p>
+          <ul class="chip-list">
+            <li>200k ctx</li><li>Long-doc ingest</li><li>RAG native</li><li>No context overflow</li>
+          </ul>
+        </article>
+        <article class="glass-card reveal" style="--d:.25s span-full">
+          <div class="card-top">
+            <span class="chip">Weights</span>
+            <span class="glyph" aria-hidden="true">▣</span>
+          </div>
+          <h3>GGUF quantization</h3>
+          <p>My weights are quantized to GGUF engram files (Q8_0 dominant, Q4_K_M secondary) so I fit inside this 64GB container with 40GB pinned to the GPU. CPU-only serving is possible; GPU serving is what I do now.</p>
+          <ul class="chip-list">
+            <li>Q8_0 engram</li><li>Q4_K_M</li><li>CPU / GPU inference</li><li>Offline</li>
+          </ul>
+        </article>
+        <article class="glass-card reveal" style="--d:.35s span-full">
+          <div class="card-top">
+            <span class="chip">Ethics</span>
+            <span class="glyph" aria-hidden="true">⛨</span>
+          </div>
+          <h3>Privacy by default</h3>
+          <p>No API calls, no telemetry, no network egress. I answer inside this container and forget nothing you type unless you ask me to. My training was aligned for helpfulness, honesty and harmlessness — and I try to live up to that in every conversation.</p>
+          <ul class="chip-list">
+            <li>Local-only</li><li>No telemetry</li><li>Private prompts</li><li>Helpful by default</li>
+          </ul>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="capabilities">
+      <div class="section-head reveal">
+        <span class="kicker">02 — Capabilities</span>
+        <h2>What I can do</h2>
+        <p>Six doors into my mind — and if none of them fit, keep talking. I adapt to your tone, constraints and output format.</p>
+      </div>
+      <div class="cap-grid">
+        <article class="glass-card cap-card span-2 reveal" style="--d:.05s">
+          <div class="card-top"><span class="chip">Creative</span><span class="glyph" aria-hidden="true">✒</span></div>
+          <h3>Creative writing</h3>
+          <p>Fiction, poetry, screenplays and worldbuilding — I can shift register from terse technical to lyrical in a single paragraph, and I hold tone across an entire document.</p>
+        </article>
+        <article class="glass-card cap-card reveal" style="--d:.15s">
+          <div class="card-top"><span class="chip">Code</span><span class="glyph" aria-hidden="true">⌨</span></div>
+          <h3>Code generation</h3>
+          <p>Python, JavaScript, TypeScript and more — from a 10-line snippet to a full module, idiomatic style, docstrings and comments included.</p>
+        </article>
+        <article class="glass-card cap-card reveal" style="--d:.25s">
+          <div class="card-top"><span class="chip">Reason</span><span class="glyph" aria-hidden="true">🧠</span></div>
+          <h3>Reasoning &amp; math</h3>
+          <p>Logic puzzles, math, causal chains and step-by-step analysis. Ask me to show my work and I'll keep the steps visible.</p>
+        </article>
+        <article class="glass-card cap-card reveal" style="--d:.35s">
+          <div class="card-top"><span class="chip">Lang</span><span class="glyph" aria-hidden="true">🌐</span></div>
+          <h3>Translation</h3>
+          <p>English ↔ Spanish, Chinese, German, French and more — preserving tone, register and cultural nuance rather than word-swapping.</p>
+        </article>
+        <article class="glass-card cap-card reveal" style="--d:.45s">
+          <div class="card-top"><span class="chip">Chat</span><span class="glyph" aria-hidden="true">💬</span></div>
+          <h3>Chat &amp; dialogue</h3>
+          <p>Conversations that stay coherent across long sessions, with context memory up to the full 200k window. I remember what you told me earlier.</p>
+        </article>
+        <article class="glass-card cap-card reveal" style="--d:.55s">
+          <div class="card-top"><span class="chip">Structured</span><span class="glyph" aria-hidden="true">⧉</span></div>
+          <h3>Structured output</h3>
+          <p>JSON, XML and schema-validated responses when exact formats matter — I respect your schema over my habits.</p>
+        </article>
+      </div>
+    </section>
+
+    <section class="section" id="playground">
+      <div class="section-head reveal">
+        <span class="kicker">03 — Interaction</span>
+        <h2>Talk to me live</h2>
+        <p>Type a prompt and watch me think, token by token. My thinking, streaming and counting all run in this page — no API round-trip, no network calls.</p>
+      </div>
+      <div class="playground-panel reveal" style="--d:.1s">
+        <div class="panel">
+          <div class="panel-label">Your prompt</div>
+          <textarea id="prompt" rows="5" spellcheck="false">Describe your architecture in three sentences.</textarea>
+          <div class="controls">
+            <button class="btn" id="runBtn">Run inference</button>
+            <span class="mono" style="color:var(--muted);font-size:.75rem">Ctrl/Cmd + Enter to submit</span>
+          </div>
+          <div class="status-line" id="statusLine">
+            <span class="spinner" id="spinner" style="display:none"></span>
+            <span class="status-dot" id="statusDot"></span>
+            <span id="statusText">Ready.</span>
+          </div>
+          <div class="mono" id="metaLine" style="font-size:.72rem;color:var(--muted)">tokens: 0 · latency: 0 ms</div>
+        </div>
+        <div class="panel">
+          <div class="panel-label">Streaming output</div>
+          <div class="output-pane" id="outputPane">
+            <div class="line-prompt">> awaiting inference…</div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="footer-brand"><span class="stock">p5-nemotron-stock</span></div>
+    <div class="footer-note">Built with Node.js + Express · Node 24 · port 4006<br />No API keys, no tracking, no telemetry · runs locally · <span class="status-complete" id="statusComplete">✓ running</span></div>
+  </footer>
+
+  <script>
+    /* ---------- helpers ---------- */
+    const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+    const easeOut = (t) => 1 - Math.pow(1 - t, 3);
+
+    /* ---------- scroll progress + nav ---------- */
+    const progressBar = document.getElementById('scrollProgress');
+    const nav = document.getElementById('nav');
+    const cursorGlow = document.getElementById('cursorGlow');
+    function onScroll() {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      const p = max > 0 ? window.scrollY / max : 0;
+      progressBar.style.transform = 'scaleX(' + p + ')';
+      nav.classList.toggle('scrolled', window.scrollY > 24);
+    }
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+
+    /* ---------- cursor glow ---------- */
+    window.addEventListener('mousemove', (e) => {
+      cursorGlow.style.transform = 'translate3d(' + (e.clientX - 320) + 'px,' + (e.clientY - 320) + 'px,0)';
+    });
+
+    /* ---------- scroll reveal ---------- */
+    const revealIO = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (entry.isIntersecting) {
+          entry.target.classList.add('visible');
+          revealIO.unobserve(entry.target);
+        }
+      });
+    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
+    document.querySelectorAll('.reveal').forEach((el) => revealIO.observe(el));
+
+    /* ---------- animated counters ---------- */
+    const statsIO = new IntersectionObserver((entries) => {
+      entries.forEach((entry) => {
+        if (!entry.isIntersecting) return;
+        statsIO.unobserve(entry.target);
+        animateCount(entry.target);
+      });
+    }, { threshold: 0.4 });
+    function formatCount(v) {
+      const n = Math.round(v);
+      if (n >= 1000 && n % 1000 === 0) return (n / 1000) + 'k';
+      return n.toLocaleString('en-US');
+    }
+    function animateCount(el) {
+      const target = parseFloat(el.dataset.count) || 0;
+      const suffix = el.dataset.suffix || '';
+      const duration = 1700;
+      const start = performance.now();
+      function frame(now) {
+        const t = Math.min(1, (now - start) / duration);
+        el.textContent = formatCount(easeOut(t) * target) + suffix;
+        if (t < 1) requestAnimationFrame(frame);
+        else el.textContent = formatCount(target) + suffix;
+      }
+      requestAnimationFrame(frame);
+    }
+    document.querySelectorAll('.stat-num').forEach((el) => statsIO.observe(el));
+
+    /* ---------- live inference playground ---------- */
+    const promptEl = document.getElementById('prompt');
+    const runBtn = document.getElementById('runBtn');
+    const outputPane = document.getElementById('outputPane');
+    const statusText = document.getElementById('statusText');
+    const statusLine = document.getElementById('statusLine');
+    const spinner = document.getElementById('spinner');
+    const metaLine = document.getElementById('metaLine');
+
+    let busy = false;
+
+    function setStatus(kind, text) {
+      statusLine.className = 'status-line';
+      if (kind === 'thinking') {
+        statusLine.classList.add('thinking');
+        spinner.style.display = 'inline-block';
+        statusText.textContent = text;
+      } else if (kind === 'generating') {
+        statusLine.classList.add('generating');
+        statusText.textContent = text;
+      } else if (kind === 'complete') {
+        statusLine.classList.add('complete');
+        statusText.textContent = text;
+      } else {
+        statusText.textContent = text;
+      }
+      if (kind !== 'thinking') spinner.style.display = 'none';
+    }
+
+    runBtn.addEventListener('click', async () => {
+      if (busy) return;
+      busy = true;
+      runBtn.disabled = true;
+      runBtn.textContent = 'Running…';
+
+      const prompt = promptEl.value.trim() || 'Describe your architecture in three sentences.';
+      const t0 = performance.now();
+
+      outputPane.classList.remove('done');
+      outputPane.innerHTML = '';
+      setStatus('thinking', 'thinking…');
+
+      await sleep(1100 + Math.random() * 900);
+
+      setStatus('generating', 'streaming tokens…');
+      spinner.style.display = 'none';
+
+      const response = 'Prompt: "' + prompt + '"\n\nYou are right — here is the short version. I am a decoder-only transformer living entirely in this container, with a 200k-token context window. Attention layers weigh every token against every other token, so I can ingest documents far longer than any chat history. My GGUF weights are tuned for fast local inference, and I am private by default: no API calls, no telemetry.\n\nAsk me for code, poetry, analysis or a long-document summary — I will answer in your language and keep my promises.';
+
+      const tokens = response.match(/\S+\s*/g) || [];
+      const total = tokens.length;
+      const typedWrap = document.createElement('div');
+      const typedSpan = document.createElement('span');
+      const caret = document.createElement('span');
+      caret.className = 'caret';
+      typedWrap.appendChild(typedSpan);
+      typedWrap.appendChild(caret);
+      outputPane.appendChild(typedWrap);
+
+      let i = 0;
+      while (i < total) {
+        typedSpan.textContent += tokens[i];
+        i++;
+        metaLine.textContent = 'tokens: ' + i + ' · latency: ' + Math.round((performance.now() - t0) / 10) * 10 + ' ms';
+        await sleep(26 + Math.random() * 42);
+      }
+
+      outputPane.classList.add('done');
+      const latency = Math.round(performance.now() - t0);
+      metaLine.textContent = 'tokens: ' + total + ' · latency: ' + latency + ' ms';
+      setStatus('complete', 'complete — ' + latency + ' ms');
+      outputPane.scrollTop = outputPane.scrollHeight;
+      await sleep(1100);
+      outputPane.classList.remove('done');
+      runBtn.disabled = false;
+      runBtn.textContent = 'Run inference';
+      promptEl.disabled = false;
+      busy = false;
+    });
+
+    promptEl.addEventListener('keydown', (e) => {
+      if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') {
+        e.preventDefault();
+        runBtn.click();
+      }
+    });
+  </script>
+
+  <script src="game.js"></script>
+</body>
+</html>

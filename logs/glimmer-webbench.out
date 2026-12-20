@@ -104,3 +104,7 @@ stage 3: 384s (exit 0)
 
 Site should now be live at http://localhost:4005 (systemd unit p5-glimmer-uncen.service)
 active
+fatal: unable to access 'https://github.com/Tom1tk/p100-inference-benchmarks.git/': Could not resolve host: github.com
+WARNING: push failed; commit is local
+
+Next: update RESULTS.md Phase 5 table and WEB_BENCH.md's port registry (see RUNBOOK.md section 4).
