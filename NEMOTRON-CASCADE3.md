@@ -4,7 +4,22 @@
 
 **What this is.** A new model track (user call, 2026-12-19). Preliminary research only so far: no downloads and no GPU runs.
 
-**Status: candidate. Of the models looked at so far, it is the first that could clear the replacement bar.** That still has to be measured.
+**Status (2026-12-20): stock version measured. Not faster overall.** Its decode speed is close to Qwen4's, but the web
+bench takes 1.7x longer because the model writes about 3x more tokens.
+
+| | Qwen4 (serve) | Cascade-3 stock Q4_K_M |
+|---|---:|---:|
+| Decode at 16k (CN1) | **72.2** | 68.4 t/s |
+| Decode at 96k (CN1) | 55.3 | **59.9** t/s |
+| Prefill at 16k / 96k (CN1) | 1,086 / 1,040 | 1,069 / 747 t/s |
+| VRAM per card | ~14-15 GB | 13.0 / 14.1 GB at 131k (fits 512k) |
+| Web bench total | **799 s** (Q23) | 1,347 s (`p5-nemotron-stock`, 512k ctx, :4006) |
+| Web bench requests / tokens generated | 25 / 24.1k | 76 / 77.8k |
+| Web bench avg decode / prefill | 62.0 / 278 | 64.2 / 200 t/s |
+
+CN1 ran on glimmer-llama.cpp with layer split, c 131072 and 3 reps (`results/gl-nemotron-cn1-layer.csv`). Peak was 68 °C.
+Smoke test: 391 / Canberra, 70.6 t/s. The web bench ran at c 524288 with temp 1.0 / top_p 0.95. Its stages took
+119 / 577 / 637 s, all OK, peak 66 °C.
 
 | | |
 |---|---|
@@ -66,3 +81,7 @@ stock build first, because the Heretic build is too new (2026-12-19).
 - 2026-12-19: user: test the regular (stock) version first; Heretic is too new. Model-card benchmarks added (level with or
   behind Qwen4). Fetching Jpluethe stock Q4_K_M (24.5 GB, sha-checked, `scripts/nemotron/fetch-stock.sh`) to
   `/root/nemotron/stock`. CN1 will be a decode speed run at 16k / 96k vs Qwen4 72.2 / 55.3.
+- 2026-12-20 CN1 (stock Q4_K_M, layer split): 16k decode 68.6 / 68.3 / 68.2, prefill 1,069; 96k decode 60.1 / 59.7 / 59.9,
+  prefill 747. Load 13.0 / 14.1 GB at 131k. Peak 68 °C.
+- 2026-12-20 web bench `p5-nemotron-stock` at 512k ctx: 1,347 s, ok, 76 requests, 77.8k generated, 64.2 t/s avg decode,
+  98.8 % cache hits, peak 66 °C. The site is live on :4006. Qwen4 restarted after the run.
