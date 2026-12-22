@@ -1,9 +1,12 @@
 # CLAUDE.md
 
 Benchmark repo for serving the best model possible on a dual Tesla P100 rig, fastest at the best quality.
-Current model: **Qwen4-35B-A3B** ([QWEN4.md](QWEN4.md)), serving (back from the Glimmer trial 2026-12-19). **A new model replaces it only if it
+**Hardware swap: the P100s were removed 2026-12-22 (sold). Two V100s arrive in a few weeks. No GPUs until then; see
+[V100.md](V100.md) (new repo: `/root/v100-benchmarks`).** The thermal and power limits below are P100 values. The user sets V100 limits at bring-up, so
+don't load anything on the V100s before that.
+Current model: **Qwen4-35B-A3B** ([QWEN4.md](QWEN4.md)), not serving (no GPUs). **A new model replaces it only if it
 is uncensored and faster (user, 2026-12-19).** Muse Glimmer 1.5 (incl. uncensored) was not adopted ([GLIMMER.md](GLIMMER.md));
-[Mistral 5 Nano](MISTRAL5-NANO.md) is parked (too big); [Nemotron Cascade-3](NEMOTRON-CASCADE3.md) is in prelim research. Each model has its own doc, listed in [README.md](README.md).
+[Mistral 5 Nano](MISTRAL5-NANO.md) is parked (too big); [Nemotron Cascade-3](NEMOTRON-CASCADE3.md) stock was tested and is slower in real use. Each model has its own doc, listed in [README.md](README.md).
 **Read [RUNBOOK.md](RUNBOOK.md) before running anything.** This file only
 restates the rules that must never be re-derived from context.
 

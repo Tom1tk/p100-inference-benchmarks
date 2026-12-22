@@ -1,0 +1,24 @@
+[Unit]
+Description=llama-server (V100 bring-up): Qwen4-35B-A3B AtomicChat AD-Q4_K_M + Q8_0 engram + vision, 128k, both cards, wisp-v552 built for sm_70 (V100.md). Untested until the V100s are in.
+Documentation=file:///root/p100-benchmarks/QWEN4.md
+After=network-online.target
+Wants=network-online.target
+Conflicts=qwen4-atomic-serve.service qwen4-atomic-vision.service glimmer-uncen-serve.service
+
+[Service]
+Environment=GGML_CUDA_P2P=1 CUDA_DEVICE_ORDER=PCI_BUS_ID
+# Wisp v5.52 (Q28, 2026-12-09: +6 % decode at 16k, +2-4 % prefill; v5.51 build kept at /root/wisp-llama.cpp-p100).
+ExecStart=/root/wisp-v552/build-v100/bin/llama-server \
+  -m /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-Q4_K_M-no-ple.gguf --ple /root/qwen4/atomic/Qwen4-35B-A3B-Uncensored-AD-ple-Q8_0.gguf \
+  -ot per_layer_token_embd=CPU --load-mode none --lazy-mode off --fit off \
+  -sm tensor -ngl 999 -fa on -ub 1024 -b 2048 \
+  -c 131072 -kvu -np 1 -ctxcp 4 -sps 0.9 --cache-ram 8192 --mmproj /root/qwen4/atomic/mmproj-Qwen4-35B-A3B-F16.gguf \
+  --jinja --host 0.0.0.0 --port 8080
+# RAM ceiling 40 GB (user, 2026-12-14: Q8_0 engram, Q34, +7.7 GB pinned; 32 GB 2026-12-12, container raised to 64 GB, no swap; was 18 GB, 2026-12-08: 20G + 3 GB cache swapped the host). Counts the pinned engram (shmem) too.
+MemoryMax=40G
+MemorySwapMax=0
+Restart=on-failure
+RestartSec=30
+
+[Install]
+WantedBy=multi-user.target
